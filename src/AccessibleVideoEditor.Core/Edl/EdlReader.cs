@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Serialization;
 
 namespace AccessibleVideoEditor.Core.Edl;
 
@@ -18,168 +19,188 @@ public static partial class EdlReader
 {
     public static Project Read(string text, Project? existing = null)
     {
+        // A copy, so a line that fails halfway down leaves the open project as
+        // it was instead of half reloaded and outside undo.
+        // The folder is not saved in the project, so it is carried over by
+        // hand; without it every relative media path is lost on a reload.
+        var root = existing?.RootPath;
+        if (existing is not null) existing = ProjectJson.Deserialise(ProjectJson.Serialise(existing));
+
+        var claimed = new HashSet<ElementId>();
+        var lineNumber = 0;
+
         var project = Project.CreateDefault(existing?.Name ?? "Untitled");
         if (existing is not null)
         {
             project.Settings = existing.Settings;
             project.Tracks = existing.Tracks;
             project.Sources = existing.Sources;
+            project.RootPath = root;
         }
 
         SourceId? currentSource = null;
         Transition? pendingTransition = null;
         var pendingDirectives = new List<(string Directive, Dictionary<string, string> Args, string Quoted)>();
 
-        foreach (var raw in text.Split('\n'))
+        try
         {
-            var line = raw.Trim();
-            if (line.Length == 0 || line.StartsWith("//")) continue;
-
-            if (line.StartsWith("# "))
+            foreach (var raw in text.Split('\n'))
             {
-                project.Name = line[2..].Trim();
-                continue;
-            }
+                lineNumber++;
+                var line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("//")) continue;
 
-            if (line.StartsWith("## source:"))
-            {
-                currentSource = ResolveSource(project, line["## source:".Length..].Trim());
-                continue;
-            }
-
-            var enabled = true;
-            if (line.StartsWith("x ", StringComparison.Ordinal))
-            {
-                enabled = false;
-                line = line[2..].Trim();
-            }
-
-            if (SpanPattern().Match(line) is { Success: true } span)
-            {
-                if (currentSource is null) continue;
-
-                var element = MatchExisting(existing, currentSource.Value, span) ?? new SpanElement
+                if (line.StartsWith("# "))
                 {
-                    Id = Ids.NewElement(),
-                    Source = currentSource.Value,
-                    SourceIn = Timecode.Parse(span.Groups["in"].Value),
-                    SourceOut = Timecode.Parse(span.Groups["out"].Value),
-                };
+                    project.Name = line[2..].Trim();
+                    continue;
+                }
 
-                element.SourceIn = Timecode.Parse(span.Groups["in"].Value);
-                element.SourceOut = Timecode.Parse(span.Groups["out"].Value);
-                element.Text = span.Groups["text"].Value.Trim();
-                element.Enabled = enabled;
-                element.TransitionIn = pendingTransition;
-                pendingTransition = null;
-
-                project.Spine.Add(element);
-                AttachPending(project, pendingDirectives, element);
-                continue;
-            }
-
-            if (!line.StartsWith('!')) continue;
-
-            var (directive, args, quoted) = ParseDirective(line);
-
-            switch (directive)
-            {
-                case "cut":
-                    pendingTransition = Transition.Cut;
-                    break;
-
-                case "xfade":
-                    pendingTransition = new Transition
-                    {
-                        Type = TransitionType.Custom,
-                        CustomType = args.GetValueOrDefault("type", "fade"),
-                        Duration = Num(args, "dur", 0.4),
-                    };
-                    break;
-
-                case "clip":
+                if (line.StartsWith("## source:"))
                 {
-                    var source = ResolveSource(project, args.GetValueOrDefault("file", quoted));
-                    var from = Num(args, "from", 0);
-                    var to = args.TryGetValue("to", out var toText)
-                        ? Timecode.Parse(toText)
-                        : from + Num(args, "dur", 0);
+                    currentSource = ResolveSource(project, line["## source:".Length..].Trim());
+                    continue;
+                }
 
-                    var clip = new ClipElement
+                var enabled = true;
+                if (line.StartsWith("x ", StringComparison.Ordinal))
+                {
+                    enabled = false;
+                    line = line[2..].Trim();
+                }
+
+                if (SpanPattern().Match(line) is { Success: true } span)
+                {
+                    if (currentSource is null) continue;
+
+                    var element = MatchExisting(existing, currentSource.Value, span, claimed) ?? new SpanElement
                     {
                         Id = Ids.NewElement(),
-                        Source = source,
-                        SourceIn = from,
-                        SourceOut = to,
-                        AudioTrack = (int)Num(args, "atrack", 0),
-                        GainDb = Num(args, "gain", 0),
-                        Enabled = enabled,
-                        TransitionIn = pendingTransition,
+                        Source = currentSource.Value,
+                        SourceIn = Timecode.Parse(span.Groups["in"].Value),
+                        SourceOut = Timecode.Parse(span.Groups["out"].Value),
                     };
 
+                    element.SourceIn = Timecode.Parse(span.Groups["in"].Value);
+                    element.SourceOut = Timecode.Parse(span.Groups["out"].Value);
+                    element.Text = span.Groups["text"].Value.Trim();
+                    element.Enabled = enabled;
+                    element.TransitionIn = pendingTransition;
                     pendingTransition = null;
-                    project.Spine.Add(clip);
-                    AttachPending(project, pendingDirectives, clip);
-                    break;
+
+                    project.Spine.Add(element);
+                    AttachPending(project, pendingDirectives, element);
+                    continue;
                 }
 
-                case "hole":
+                if (!line.StartsWith('!')) continue;
+
+                var (directive, args, quoted) = ParseDirective(line);
+
+                switch (directive)
                 {
-                    // Overlays attach to holes and pauses too: the writer anchors
-                    // them there, and skipping on to the next span would move them.
-                    var hole = new HoleElement
-                    {
-                        Id = Ids.NewElement(),
-                        Length = Num(args, "dur", 5),
-                        Note = quoted,
-                        Enabled = enabled,
-                        TransitionIn = pendingTransition,
-                    };
-                    pendingTransition = null;
-                    project.Spine.Add(hole);
-                    AttachPending(project, pendingDirectives, hole);
-                    break;
-                }
+                    case "cut":
+                        pendingTransition = Transition.Cut;
+                        break;
 
-                case "pause":
-                {
-                    var pause = new PauseElement
-                    {
-                        Id = Ids.NewElement(),
-                        Length = Num(args, "dur", 0.8),
-                        Enabled = enabled,
-                        TransitionIn = pendingTransition,
-                    };
-                    pendingTransition = null;
-                    project.Spine.Add(pause);
-                    AttachPending(project, pendingDirectives, pause);
-                    break;
-                }
+                    case "xfade":
+                        pendingTransition = new Transition
+                        {
+                            Type = TransitionType.Custom,
+                            CustomType = args.GetValueOrDefault("type", "fade"),
+                            Duration = Num(args, "dur", 0.4),
+                        };
+                        break;
 
-                case "music":
-                {
-                    var track = project.Tracks.First(t => t.Kind == TrackKind.Audio);
-                    project.Overlays.Add(new MusicItem
+                    case "clip":
                     {
-                        Id = Ids.NewItem(),
-                        Track = track.Id,
-                        Source = ResolveSource(project, args.GetValueOrDefault("file", quoted)),
-                        // Anchored once the spine exists - see below.
-                        Start = default,
-                        GainDb = Num(args, "gain", -20),
-                        DuckDb = Num(args, "duck", 9),
-                        FadeIn = Num(args, "fadein", 2),
-                        FadeOut = Num(args, "fadeout", 4),
-                    });
-                    break;
-                }
+                        var source = ResolveSource(project, args.GetValueOrDefault("file", quoted));
+                        var from = Num(args, "from", 0);
+                        var to = args.TryGetValue("to", out var toText)
+                            ? Timecode.Parse(toText)
+                            : from + Num(args, "dur", 0);
 
-                // Overlays attach to the element that follows them, exactly as in
-                // the text format, so they are held until that element appears.
-                default:
-                    pendingDirectives.Add((directive, args, quoted));
-                    break;
+                        var clip = new ClipElement
+                        {
+                            Id = Ids.NewElement(),
+                            Source = source,
+                            SourceIn = from,
+                            SourceOut = to,
+                            AudioTrack = (int)Num(args, "atrack", 0),
+                            GainDb = Num(args, "gain", 0),
+                            Enabled = enabled,
+                            TransitionIn = pendingTransition,
+                        };
+
+                        pendingTransition = null;
+                        project.Spine.Add(clip);
+                        AttachPending(project, pendingDirectives, clip);
+                        break;
+                    }
+
+                    case "hole":
+                    {
+                        // Overlays attach to holes and pauses too: the writer anchors
+                        // them there, and skipping on to the next span would move them.
+                        var hole = new HoleElement
+                        {
+                            Id = Ids.NewElement(),
+                            Length = Num(args, "dur", 5),
+                            Note = quoted,
+                            Enabled = enabled,
+                            TransitionIn = pendingTransition,
+                        };
+                        pendingTransition = null;
+                        project.Spine.Add(hole);
+                        AttachPending(project, pendingDirectives, hole);
+                        break;
+                    }
+
+                    case "pause":
+                    {
+                        var pause = new PauseElement
+                        {
+                            Id = Ids.NewElement(),
+                            Length = Num(args, "dur", 0.8),
+                            Enabled = enabled,
+                            TransitionIn = pendingTransition,
+                        };
+                        pendingTransition = null;
+                        project.Spine.Add(pause);
+                        AttachPending(project, pendingDirectives, pause);
+                        break;
+                    }
+
+                    case "music":
+                    {
+                        var track = project.Tracks.First(t => t.Kind == TrackKind.Audio);
+                        project.Overlays.Add(new MusicItem
+                        {
+                            Id = Ids.NewItem(),
+                            Track = track.Id,
+                            Source = ResolveSource(project, args.GetValueOrDefault("file", quoted)),
+                            // Anchored once the spine exists - see below.
+                            Start = default,
+                            GainDb = Num(args, "gain", -20),
+                            DuckDb = Num(args, "duck", 9),
+                            FadeIn = Num(args, "fadein", 2),
+                            FadeOut = Num(args, "fadeout", 4),
+                        });
+                        break;
+                    }
+
+                    // Overlays attach to the element that follows them, exactly as in
+                    // the text format, so they are held until that element appears.
+                    default:
+                        pendingDirectives.Add((directive, args, quoted));
+                        break;
+                }
             }
+
+        }
+        catch (FormatException error)
+        {
+            throw new FormatException($"line {lineNumber}: {error.Message}", error);
         }
 
         AnchorProjectWideItems(project);
@@ -213,16 +234,21 @@ public static partial class EdlReader
     /// <summary>
     /// Reuses the ID of the span that covers the same moment of the same take.
     /// Timestamps are compared loosely because a hand edit may nudge them.
+    /// Each old span is used once, so a line pasted twice gets a new ID rather
+    /// than two segments sharing one.
     /// </summary>
-    private static SpanElement? MatchExisting(Project? existing, SourceId source, Match span)
+    private static SpanElement? MatchExisting(Project? existing, SourceId source, Match span, HashSet<ElementId> claimed)
     {
         if (existing is null) return null;
 
         var inPoint = Timecode.Parse(span.Groups["in"].Value);
 
-        return existing.Spine
+        var match = existing.Spine
             .OfType<SpanElement>()
-            .FirstOrDefault(s => s.Source == source && Math.Abs(s.SourceIn - inPoint) < 0.25);
+            .FirstOrDefault(s => s.Source == source && Math.Abs(s.SourceIn - inPoint) < 0.25 && !claimed.Contains(s.Id));
+
+        if (match is not null) claimed.Add(match.Id);
+        return match;
     }
 
     private static void AttachPending(

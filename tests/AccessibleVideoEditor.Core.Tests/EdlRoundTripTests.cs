@@ -423,11 +423,13 @@ public class EdlRoundTripTests
     {
         var existing = Small();
         existing.Settings.StillDuration = 9;
+        existing.RootPath = "/projects/walkthrough";
 
         var project = EdlReader.Read("## source: take1.mkv\n[0 -> 1] x\n", existing);
 
-        Assert.Same(existing.Settings, project.Settings);
-        Assert.Same(existing.Tracks, project.Tracks);
+        Assert.Equal(9, project.Settings.StillDuration);
+        Assert.Equal(existing.Tracks.Select(t => t.Id), project.Tracks.Select(t => t.Id));
+        Assert.Equal("/projects/walkthrough", project.RootPath);
         Assert.Single(project.Sources);
         Assert.Equal(existing.Sources[0].Id, ((SpanElement)project.Spine[0]).Source);
     }
@@ -829,5 +831,45 @@ public class EdlRoundTripTests
         var back = EdlReader.Read(EdlWriter.Write(project));
 
         Assert.Equal(FitMode.Fill, back.Overlays.OfType<BrollItem>().Single().Fit);
+    }
+
+    [Fact]
+    public void A_bad_time_names_its_line_and_leaves_the_open_project_alone()
+    {
+        var open = EdlReader.Read(Sample);
+        var before = ProjectJson.Serialise(open);
+        var broken = EdlWriter.Write(open).Replace("[00:00:12.400 ->", "[soon ->");
+
+        var error = Assert.Throws<FormatException>(() => EdlReader.Read(broken, open));
+
+        Assert.Matches(@"^line \d+: soon is not a time$", error.Message);
+        Assert.Equal(before, ProjectJson.Serialise(open));
+    }
+
+    [Fact]
+    public void Reading_over_a_project_does_not_change_it()
+    {
+        var open = EdlReader.Read(Sample);
+        var span = open.Spine.OfType<SpanElement>().First();
+        var edited = EdlWriter.Write(open).Replace("Hey everybody", "Hi everybody");
+
+        var reread = EdlReader.Read(edited, open);
+
+        Assert.StartsWith("Hey", span.Text);
+        Assert.StartsWith("Hi", reread.Spine.OfType<SpanElement>().First().Text);
+        Assert.Equal(span.Id, reread.Spine.OfType<SpanElement>().First().Id);
+    }
+
+    [Fact]
+    public void A_line_pasted_twice_gets_its_own_id()
+    {
+        var open = EdlReader.Read(Sample);
+        var text = EdlWriter.Write(open);
+        var line = text.Split('\n').First(l => l.Contains("Hey everybody"));
+
+        var reread = EdlReader.Read(text.Replace(line, line + "\n" + line), open);
+
+        var ids = reread.Spine.Select(e => e.Id).ToList();
+        Assert.Equal(ids.Count, ids.Distinct().Count());
     }
 }

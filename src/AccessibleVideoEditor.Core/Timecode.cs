@@ -85,5 +85,5 @@ public static class Timecode
     public static double Parse(string text) =>
         TryParse(text, out var seconds)
             ? seconds
-            : throw new FormatException($"Not a timestamp: '{text}'");
+            : throw new FormatException($"{text.Trim()} is not a time");
 }

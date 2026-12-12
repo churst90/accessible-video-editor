@@ -109,7 +109,7 @@ public class TimecodeTests
         Assert.Equal(83.4, Timecode.Parse("1:23.4"), 6);
 
         var error = Assert.Throws<FormatException>(() => Timecode.Parse("later"));
-        Assert.Equal("Not a timestamp: 'later'", error.Message);
+        Assert.Equal("later is not a time", error.Message);
     }
 
     [Fact]
