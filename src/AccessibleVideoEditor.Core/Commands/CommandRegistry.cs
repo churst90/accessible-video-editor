@@ -481,7 +481,9 @@ public static class CommandRegistry
         new("stream.musicStop", "Stop the music", "Shift+Space", CommandGroup.Streaming, KeyOrigin.Invented,
             Context: CommandContext.Stream),
         new("stream.musicNext", "Next track", "Shift+Right", CommandGroup.Streaming, KeyOrigin.UniversalNle,
-            Context: CommandContext.Stream, Alternate: "Shift+Left for previous"),
+            Context: CommandContext.Stream),
+        new("stream.musicPrevious", "Previous track", "Shift+Left", CommandGroup.Streaming, KeyOrigin.UniversalNle,
+            Context: CommandContext.Stream),
         new("stream.musicShuffle", "Shuffle", "Shift+S", CommandGroup.Streaming, KeyOrigin.Universal,
             Context: CommandContext.Stream),
         new("stream.addMusic", "Add music to the playlist", "Shift+A", CommandGroup.Streaming,
@@ -631,24 +633,8 @@ public static class CommandRegistry
     public static IEnumerable<CommandDefinition> InContext(CommandContext pane) =>
         All.Where(c => c.Context.Includes(pane));
 
-    /// <summary>
-    /// Two commands claiming one key in a pane where both are live. Exposed
-    /// rather than only tested, so a user-supplied keymap can be checked too.
-    /// </summary>
-    public static IEnumerable<string> Conflicts()
-    {
-        foreach (var pane in CommandContextExtensions.Panes())
-        {
-            var clashes = InContext(pane)
-                .GroupBy(c => c.DefaultBinding, StringComparer.OrdinalIgnoreCase)
-                .Where(g => g.Count() > 1);
-
-            foreach (var clash in clashes)
-            {
-                yield return $"{clash.Key} in {pane}: {string.Join(", ", clash.Select(c => c.Id))}";
-            }
-        }
-    }
+    /// <summary>Two commands equally specific to one view on one key. See <see cref="KeyMap"/>.</summary>
+    public static IEnumerable<string> Conflicts() => KeyMap.Default.Conflicts();
 
     /// <summary>
     /// Bindings with no precedent. Worth reviewing periodically - every one of
@@ -764,6 +750,8 @@ public static class CommandContextExtensions
         yield return CommandContext.Timeline;
         yield return CommandContext.Transcript;
         yield return CommandContext.Viewfinder;
+        yield return CommandContext.Stream;
+        yield return CommandContext.Images;
     }
 }
 
