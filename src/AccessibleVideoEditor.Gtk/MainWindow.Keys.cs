@@ -43,6 +43,14 @@ public sealed partial class MainWindow
             return true;
         }
 
+        // From any view: T only stops it from the media bin, and means
+        // something else everywhere else.
+        if (args.Keyval == Gdk.Constants.KEY_Escape && _transcription is not null)
+        {
+            StopTranscribing();
+            return true;
+        }
+
         if (args.Keyval == Gdk.Constants.KEY_F8 && _viewfinder is { IsOpen: true })
         {
             _viewfinder.DescribeShot();

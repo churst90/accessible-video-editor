@@ -6,11 +6,11 @@ Keys are checked against `CommandRegistry.cs` and the key handlers in `MainWindo
 
 ## Getting started
 
-Build and run: see [README.md](README.md).
+Build and run: see [README.md](README.md). A couple of seconds after start, the editor says what is missing, if anything; `Ctrl+Shift+F1` reads how to install it.
 
 1. `Ctrl+N` new project, or `Ctrl+O` open one. A project is a folder holding `project.json`.
 2. `Ctrl+4` media bin, then `Ctrl+I` to import video, audio or images.
-3. Transcribe a source, open its transcript, select the sentences you want, insert.
+3. `T` on a source transcribes it and inserts it at the cursor, one segment per sentence.
 4. `Ctrl+1` timeline: move, split, delete, add transitions.
 5. `F2` renders the master.
 
@@ -40,6 +40,7 @@ Every command is in the menu bar and the command palette (`Ctrl+Shift+P`, except
 | `F1` | What can I do here |
 | `Shift+F1` | Read the whole keymap |
 | `Ctrl+F1` | About |
+| `Ctrl+Shift+F1` | What is installed, and how to install what is missing |
 | `F12` or `Ctrl+;` | Where am I: view, track, segment, time, state |
 | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+Comma` | Preferences |
@@ -213,6 +214,7 @@ Everything imported, with `ffprobe` results: resolution, frame rate, duration, a
 | `.` | Overwrite at the cursor |
 | `U` | Make a subclip of the marked range |
 | `Shift+U` | Subclip list: Enter inserts one at the cursor |
+| `T` | Transcribe and insert at the cursor, one segment per sentence |
 | `M` | Make a multicam group |
 | `Shift+M` | Sync the angles by sound |
 | `F4` | Quality report |
@@ -221,7 +223,9 @@ Subclips are named references, not copies; removing one leaves what you already 
 
 Multicam: sync reports how well each angle matched and names poor ones. A poorly matched angle is refused for switching. In the Timeline, a digit cuts to that angle at the cursor; the transcript stays with the take.
 
-To cut several videos together: import each, transcribe, open its transcript, select sentences, insert.
+Transcribing: the first time downloads the speech model, about 574 megabytes, to the editor's data folder. Progress is said at each quarter. `Escape` stops it from any view; `T` again stops it from here. A source transcribed once is not transcribed again: `T` inserts the saved transcript straight away.
+
+To cut several videos together: import each, press `T` on each in turn, then delete the sentences you do not want in the Transcript view.
 
 ## Stream (Ctrl+5)
 

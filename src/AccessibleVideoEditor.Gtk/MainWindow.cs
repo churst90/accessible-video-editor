@@ -727,23 +727,17 @@ public sealed partial class MainWindow
     /// </summary>
     private void ShowDependencies()
     {
-        var statuses = Dependencies.Check(_settings.Tools);
-        var missing = statuses.Count(s => !s.Found && !s.Optional);
-
-        ShowText(
-            "What is installed",
-            "What is installed",
-            Dependencies.Report(statuses, _settings.Tools),
-            missing == 0
-                ? "Everything the editor needs is installed. The details follow."
-                : $"{missing} required {(missing == 1 ? "item is" : "items are")} missing. The details follow.");
+        // The report's first line already says how many are missing.
+        ShowText("What is installed", "What is installed", Dependencies.Report(Dependencies.Check(_settings.Tools)));
     }
 
     /// <summary>
     /// A read-only page of text in its own window, focused so a screen reader
-    /// starts reading it, and closed with Escape.
+    /// starts reading it, and closed with Escape. Anything that must be heard
+    /// first belongs in the first line of the body: an announcement made as
+    /// the window opens races the screen reader reading the focused text.
     /// </summary>
-    private void ShowText(string title, string heading, string body, string spoken)
+    private void ShowText(string title, string heading, string body, string? spoken = null)
     {
         var dialog = Gtk_.Window.New();
         dialog.Title = title;
@@ -764,6 +758,9 @@ public sealed partial class MainWindow
         text.AcceptsTab = false;
         text.WrapMode = Gtk_.WrapMode.Word;
         text.GetBuffer().SetText(body, -1);
+
+        // Labelled by the heading, or it is announced as just "text".
+        label.SetMnemonicWidget(text);
 
         var scroller = Gtk_.ScrolledWindow.New();
         scroller.SetChild(text);
@@ -790,7 +787,7 @@ public sealed partial class MainWindow
         dialog.Present();
 
         text.GrabFocus();
-        Announce(spoken, urgent: true);
+        if (spoken is not null) Announce(spoken, urgent: true);
     }
 
     /// <summary>

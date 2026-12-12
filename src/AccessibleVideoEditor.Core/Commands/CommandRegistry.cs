@@ -264,7 +264,7 @@ public static class CommandRegistry
             Context: CommandContext.Timeline),
         new("media.transcribe", "Transcribe and insert", "T", CommandGroup.Media, KeyOrigin.Invented,
             "Inserts the selected source at the cursor as sentences, so it can be edited by what was said. "
-            + "The first time downloads the speech model, about 574 megabytes. T again stops.",
+            + "The first time downloads the speech model, about 574 megabytes. Escape, or T again, stops.",
             Context: CommandContext.MediaBin),
         new("subclip.create", "Make a subclip", "U", CommandGroup.Media, KeyOrigin.Premiere,
             "Names the marked range of this source. Premiere uses Ctrl+U; plain letters are safe in the bin.",

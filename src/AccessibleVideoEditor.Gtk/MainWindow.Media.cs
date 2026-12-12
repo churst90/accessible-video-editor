@@ -60,9 +60,9 @@ public sealed partial class MainWindow
     /// </summary>
     private async Task TranscribeFromBin()
     {
-        if (_transcription is { } running)
+        if (_transcription is not null)
         {
-            running.Cancel();
+            StopTranscribing();
             return;
         }
 
@@ -101,8 +101,8 @@ public sealed partial class MainWindow
             _transcription = cancel;
 
             Announce(transcriber.UsesPython || transcriber.Models.IsInstalled
-                ? $"transcribing {name}. T again stops."
-                : $"downloading the speech model first, about 574 megabytes, then transcribing {name}. T again stops.",
+                ? $"transcribing {name}. Escape stops."
+                : $"downloading the speech model first, about 574 megabytes, then transcribing {name}. Escape stops.",
                 urgent: true);
 
             try
@@ -114,8 +114,8 @@ public sealed partial class MainWindow
                         "transcripts",
                         source.Id.ToString()),
                     cancel.Token,
-                    Quarters(p => $"transcribed {p} percent"),
-                    Quarters(p => $"model {p} percent downloaded")).ConfigureAwait(true);
+                    Quarters(p => $"transcribing, {p} percent"),
+                    Quarters(p => $"downloading the model, {p} percent")).ConfigureAwait(true);
             }
             catch (OperationCanceledException)
             {
@@ -140,6 +140,18 @@ public sealed partial class MainWindow
 
         Refresh();
         Announce(result.Announce(), urgent: true);
+    }
+
+    /// <summary>
+    /// Said at once: the process can take a moment to die, and a key that
+    /// seems to do nothing gets pressed again.
+    /// </summary>
+    private void StopTranscribing()
+    {
+        if (_transcription is not { IsCancellationRequested: false } running) return;
+
+        running.Cancel();
+        Announce("stopping", urgent: true);
     }
 
     /// <summary>Progress said at a quarter, a half and three quarters, and nothing in between.</summary>
