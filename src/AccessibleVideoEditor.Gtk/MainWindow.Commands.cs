@@ -80,6 +80,7 @@ public sealed partial class MainWindow
         Action("edit.insert", () => AssembleFromBin(overwrite: false));
         Action("edit.overwrite", () => AssembleFromBin(overwrite: true));
         Action("media.transcribe", () => _ = TranscribeFromBin());
+        Action("file.relink", FindMissingMedia);
         Action("edit.detachAudio", DetachAudio);
         Action("cleanup.fillers", () => Apply("remove fillers", p => TranscriptCleanup.RemoveFillers(p)));
         Action("cleanup.silences", () => Apply("remove silences", p => TranscriptCleanup.RemoveSilences(p)));

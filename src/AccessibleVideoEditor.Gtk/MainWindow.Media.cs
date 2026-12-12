@@ -367,11 +367,86 @@ public sealed partial class MainWindow
         dialog.Show();
     }
 
+    /// <summary>
+    /// Asks for a folder and looks under it for every missing file by name.
+    /// The search runs off the UI thread and the project changes only once it
+    /// is done, as one edit, so one undo puts every path back.
+    /// </summary>
+    private void FindMissingMedia()
+    {
+        var missing = MediaPaths.Missing(Project);
+
+        if (missing.Count == 0)
+        {
+            Announce("no media is missing", urgent: true);
+            return;
+        }
+
+        var dialog = Gtk_.FileChooserNative.New(
+            missing.Count == 1
+                ? $"Look for {System.IO.Path.GetFileName(missing[0].Path)} in which folder"
+                : $"Look for {missing.Count} missing files in which folder",
+            _window, Gtk_.FileChooserAction.SelectFolder, "Search", "Cancel");
+
+        dialog.OnResponse += (chooser, args) =>
+        {
+            if (args.ResponseId != (int)Gtk_.ResponseType.Accept) return;
+            if (dialog.GetFile()?.GetPath() is { } folder) _ = RelinkFrom(folder);
+        };
+
+        _openDialog = dialog;
+        dialog.Show();
+    }
+
+    private async Task RelinkFrom(string folder)
+    {
+        Announce($"searching {System.IO.Path.GetFileName(folder)}", urgent: true);
+
+        ILookup<string, string> found;
+
+        try
+        {
+            found = await Task.Run(() => MediaPaths.Index(folder)).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Announce($"could not search it. {exception.Message}", urgent: true);
+            return;
+        }
+
+        Apply("find missing media", p =>
+        {
+            var result = MediaPaths.Relink(p, MediaPaths.Missing(p), found);
+
+            return result.Relinked.Count > 0
+                ? EditResult.Ok(result.Describe())
+                : EditResult.NoChange(result.Describe());
+        });
+
+        // Waveforms for what was found: they were skipped while it was missing.
+        _waveformsRequested.Clear();
+        RebuildMediaRows();
+    }
+
+    /// <summary>
+    /// Added to what opening a project says, so missing media is heard before
+    /// playback fails on it.
+    /// </summary>
+    private string MissingMediaNote() => MediaPaths.Missing(Project) switch
+    {
+        [] => string.Empty,
+        [var one] => $". {System.IO.Path.GetFileName(one.Path)} is missing; Control Alt M looks for it",
+        var many => $". {many.Count} media files are missing; Control Alt M looks for them",
+    };
+
     private async Task ImportAsync(string path)
     {
         Announce($"importing {System.IO.Path.GetFileName(path)}", urgent: true);
 
         var result = await new MediaImporter().ImportAsync(Project, path).ConfigureAwait(true);
+
+        // Outside the edit session, so nothing else marks it.
+        if (result.Succeeded) _dirty = true;
 
         RebuildMediaRows();
         Refresh();

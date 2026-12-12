@@ -440,7 +440,8 @@ public sealed partial class MainWindow
             Announce(
                 $"{(recovered ? "recovered work. " : string.Empty)}{project.Name}. "
                 + $"{project.Spine.Count} segments, {Timecode.Speak(_session.Map.Duration)}"
-                + (recovered ? ". Control S to keep it" : string.Empty),
+                + (recovered ? ". Control S to keep it" : string.Empty)
+                + MissingMediaNote(),
                 urgent: true);
         }
         catch (Exception exception)
@@ -700,7 +701,7 @@ public sealed partial class MainWindow
                     Remember(path);
 
                     _dirty = false;
-                    Announce($"{Project.Name}", urgent: true);
+                    Announce($"{Project.Name}{MissingMediaNote()}", urgent: true);
                 }
                 catch (Exception exception)
                 {

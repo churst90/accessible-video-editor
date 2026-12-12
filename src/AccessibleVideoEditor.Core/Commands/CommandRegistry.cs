@@ -21,6 +21,9 @@ public static class CommandRegistry
             + "there to go back to."),
         new("file.importMedia", "Import video or audio", "Ctrl+I", CommandGroup.File, KeyOrigin.Premiere,
             "Premiere uses Ctrl+I for Import."),
+        new("file.relink", "Find missing media", "Ctrl+Alt+M", CommandGroup.File, KeyOrigin.Invented,
+            "Choose a folder; every missing file is looked for under it by name, and the "
+            + "project points at what was found. One undo puts every path back."),
         new("file.reloadEdl", "Reload edit.md", "Ctrl+Shift+I", CommandGroup.File, KeyOrigin.Invented,
             "Reconciles a hand edit made in pluma, keeping element IDs intact."),
         new("file.exit", "Exit", "Ctrl+Q", CommandGroup.File, KeyOrigin.Universal),

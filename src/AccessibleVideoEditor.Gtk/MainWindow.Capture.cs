@@ -412,7 +412,8 @@ public sealed partial class MainWindow
             var media = new Source
             {
                 Id = Ids.NewSource(),
-                Path = path!,
+                Path = MediaPaths.Store(Project, path!),
+                LastKnownPath = path,
                 Kind = path!.EndsWith(".m4a", StringComparison.OrdinalIgnoreCase)
                     ? SourceKind.Audio
                     : SourceKind.Video,
@@ -420,6 +421,7 @@ public sealed partial class MainWindow
             };
 
             Project.Sources.Add(media);
+            _dirty = true;
 
             first ??= media;
             length = Math.Max(length, duration);

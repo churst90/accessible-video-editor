@@ -25,7 +25,8 @@ public static class Menus
         bar.AppendSubmenu("_File", Section(
             [("file.new", "win.file.new"), ("file.open", "win.file.open"), ("file.recent", "win.file.recent")],
             [("file.save", "win.file.save"), ("file.saveAs", "win.file.saveAs"), ("file.revert", "win.file.revert")],
-            [("file.importMedia", "win.file.importMedia"), ("file.reloadEdl", "win.file.reloadEdl")],
+            [("file.importMedia", "win.file.importMedia"), ("file.relink", "win.file.relink"),
+             ("file.reloadEdl", "win.file.reloadEdl")],
             [("render.draft", "win.render.draft"), ("render.master", "win.render.master"),
              ("render.presets", "win.render.presets")],
             [("file.exit", "win.file.exit")]));
@@ -45,7 +46,7 @@ public static class Menus
             [("edit.snap", "win.edit.snap"), ("edit.rippleMode", "win.edit.rippleMode")]));
 
         bar.AppendSubmenu("_Media", Section(
-            [("file.importMedia", "win.file.importMedia")],
+            [("file.importMedia", "win.file.importMedia"), ("file.relink", "win.file.relink")],
             [("subclip.create", "win.subclip.create"), ("subclip.list", "win.subclip.list")],
             [("multicam.create", "win.multicam.create"), ("multicam.sync", "win.multicam.sync"),
              ("multicam.switch", "win.multicam.switch")],
