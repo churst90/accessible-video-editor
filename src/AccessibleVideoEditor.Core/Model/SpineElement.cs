@@ -106,8 +106,8 @@ public abstract class SpineElement
         };
 
         var parts = new List<string>();
-        if (FadeIn > 0) parts.Add($"fade in {FadeIn:0.##} seconds");
-        if (FadeOut > 0) parts.Add($"fade out {FadeOut:0.##} seconds");
+        if (FadeIn > 0) parts.Add($"fade in {Timecode.Seconds(FadeIn)}");
+        if (FadeOut > 0) parts.Add($"fade out {Timecode.Seconds(FadeOut)}");
 
         return $"{string.Join(", ", parts)}, {what}";
     }

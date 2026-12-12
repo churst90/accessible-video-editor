@@ -32,12 +32,22 @@ public static class Timecode
     public static string Speak(double seconds)
     {
         var abs = Math.Abs(seconds);
-        if (abs < 60) return $"{abs:0.#} seconds";
+        if (abs < 60) return Seconds(abs, "0.#");
         var t = TimeSpan.FromSeconds(abs);
         var minutes = (int)t.TotalMinutes;
         return t.Seconds == 0
             ? $"{minutes} minute{(minutes == 1 ? "" : "s")}"
             : $"{minutes} minute{(minutes == 1 ? "" : "s")} {t.Seconds} second{(t.Seconds == 1 ? "" : "s")}";
+    }
+
+    /// <summary>
+    /// "4.25 seconds", "1 second". Invariant, so a comma locale does not say
+    /// "4,25", and singular when it rounds to one.
+    /// </summary>
+    public static string Seconds(double seconds, string format = "0.##")
+    {
+        var spoken = seconds.ToString(format, CultureInfo.InvariantCulture);
+        return spoken == "1" ? "1 second" : $"{spoken} seconds";
     }
 
     /// <summary>Accepts <c>12.5</c>, <c>1:23</c>, <c>1:23.4</c> or <c>00:01:23.400</c>.</summary>

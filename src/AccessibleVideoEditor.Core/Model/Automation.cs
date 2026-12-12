@@ -58,7 +58,7 @@ public sealed class Automation
             _ => "vertical position",
         };
 
-        var span = Length > 0 ? $" over {Length:0.##} seconds" : " over the whole segment";
+        var span = Length > 0 ? $" over {Timecode.Seconds(Length)}" : " over the whole segment";
         var after = Delay > 0 ? $", starting {Delay:0.##} seconds in" : string.Empty;
 
         return Shape switch

@@ -35,7 +35,13 @@ public static class EditOperations
         var second = SplitElement(placed, offset);
         if (second is null)
         {
-            return EditResult.NoChange($"cannot split a {placed.Element.GetType().Name}");
+            return EditResult.NoChange(placed.Element switch
+            {
+                CardElement => "a card cannot be split",
+                HoleElement => "a hole cannot be split",
+                PauseElement => "a pause cannot be split",
+                _ => "this cannot be split",
+            });
         }
 
         project.Spine.Insert(index + 1, second);

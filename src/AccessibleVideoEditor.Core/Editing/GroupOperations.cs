@@ -67,7 +67,7 @@ public static class GroupOperations
             Members = members,
         });
 
-        return EditResult.Ok($"grouped {members.Count} segments as {name}, {Timecode.Speak(duration)}");
+        return EditResult.Ok($"grouped {Segments(members.Count)} as {name}, {Timecode.Speak(duration)}");
     }
 
     public static EditResult Ungroup(Project project, GroupId id)
@@ -79,7 +79,7 @@ public static class GroupOperations
         project.Groups.Remove(group);
 
         // Says what survived. Ungrouping sounds destructive and is not.
-        return EditResult.Ok($"ungrouped {group.Name}. {count} segments, all still there");
+        return EditResult.Ok($"ungrouped {group.Name}. {Segments(count)}, all still there");
     }
 
     public static EditResult Rename(Project project, GroupId id, string name)
@@ -115,8 +115,8 @@ public static class GroupOperations
         group.Collapsed = !group.Collapsed;
 
         return EditResult.Ok(group.Collapsed
-            ? $"{group.Name} collapsed, {group.Members.Count} segments move and delete as one"
-            : $"{group.Name} expanded, its {group.Members.Count} segments behave separately again");
+            ? $"{group.Name} collapsed, {Segments(group.Members.Count)} move and delete as one"
+            : $"{group.Name} expanded, its {Segments(group.Members.Count)} behave separately again");
     }
 
     /// <summary>
@@ -161,7 +161,7 @@ public static class GroupOperations
         project.Spine.InsertRange(Math.Clamp(insertAt, 0, project.Spine.Count), block);
 
         return EditResult.Ok(
-            $"moved {group.Name}, {members.Count} segments, {(delta < 0 ? "earlier" : "later")}");
+            $"moved {group.Name}, {Segments(members.Count)}, {(delta < 0 ? "earlier" : "later")}");
     }
 
     /// <summary>Deletes every segment in the group, and the group with it.</summary>
@@ -192,7 +192,7 @@ public static class GroupOperations
         // thing a group can do and "deleted the intro" does not tell you how
         // much of the video just went.
         return EditResult.Ok(
-            $"deleted {group.Name}, {members.Count} segments, {Timecode.Speak(duration)}", warnings);
+            $"deleted {group.Name}, {Segments(members.Count)}, {Timecode.Speak(duration)}", warnings);
     }
 
     /// <summary>Disables or restores every segment in the group at once.</summary>
@@ -211,8 +211,8 @@ public static class GroupOperations
         foreach (var element in members) element.Enabled = !cutting;
 
         return EditResult.Ok(cutting
-            ? $"cut {group.Name}, {members.Count} segments"
-            : $"restored {group.Name}, {members.Count} segments");
+            ? $"cut {group.Name}, {Segments(members.Count)}"
+            : $"restored {group.Name}, {Segments(members.Count)}");
     }
 
     /// <summary>
@@ -283,4 +283,6 @@ public static class GroupOperations
         project.Spine.Where(e => group.Members.Contains(e.Id)).ToList();
 
     private const double Epsilon = 1e-6;
+
+    private static string Segments(int count) => count == 1 ? "1 segment" : $"{count} segments";
 }

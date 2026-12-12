@@ -69,7 +69,7 @@ public sealed class CustomTransition
     public string? SoundPath { get; set; }
 
     public string Describe() =>
-        $"{Name}, {(IsExpression ? "an expression" : Definition)}, {Duration:0.##} seconds"
+        $"{Name}, {(IsExpression ? "an expression" : Definition)}, {Timecode.Seconds(Duration)}"
         + (SoundPath is { Length: > 0 } ? $", with {System.IO.Path.GetFileNameWithoutExtension(SoundPath)}" : string.Empty);
 
     public Transition ToTransition() => new()

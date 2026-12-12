@@ -393,7 +393,7 @@ public class EditingModelTests
         var result = EditOperations.SplitAt(project, 2);
 
         Assert.False(result.Changed);
-        Assert.StartsWith("cannot split", result.Description);
+        Assert.Equal("a card cannot be split", result.Description);
         Assert.Single(project.Spine);
     }
 
@@ -699,7 +699,7 @@ public class EditingModelTests
 
         var result = EditOperations.TrimHead(project, 1);
 
-        Assert.Equal("trimmed head, 1 seconds removed", result.Announce());
+        Assert.Equal("trimmed head, 1 second removed", result.Announce());
         Assert.Equal(2, ((SpanElement)project.Spine[0]).SourceIn);
     }
 

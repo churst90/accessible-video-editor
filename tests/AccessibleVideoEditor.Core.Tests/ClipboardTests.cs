@@ -299,6 +299,36 @@ public class ClipboardTests
     }
 
     [Fact]
+    public void Cutting_broll_removes_the_broll_and_leaves_the_programme_alone()
+    {
+        var project = ThreeSpans();
+        var clipboard = new EditClipboard();
+        var broll = Broll(project, 3, 1);
+        project.Overlays.Add(broll);
+
+        var result = clipboard.Cut(project, MapOf(project), broll.Track, new TimeSelection(5, 10));
+
+        Assert.Equal("cut 1 item", result.Announce());
+        Assert.Equal(3, project.Spine.Count);
+        Assert.DoesNotContain(broll, project.Overlays);
+        Assert.Single(clipboard.Contents!.Items);
+    }
+
+    [Fact]
+    public void Cutting_from_a_locked_track_is_refused()
+    {
+        var project = ThreeSpans();
+        var clipboard = new EditClipboard();
+        project.ProgrammeTrack.Locked = true;
+
+        var result = clipboard.Cut(project, MapOf(project), project.ProgrammeTrack.Id, new TimeSelection(5, 10));
+
+        Assert.Equal($"{project.ProgrammeTrack.Name} is locked", result.Announce());
+        Assert.Equal(3, project.Spine.Count);
+        Assert.True(clipboard.IsEmpty);
+    }
+
+    [Fact]
     public void Cut_with_nothing_to_cut_changes_nothing()
     {
         var project = ThreeSpans();

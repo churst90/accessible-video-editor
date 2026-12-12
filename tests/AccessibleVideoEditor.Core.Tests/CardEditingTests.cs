@@ -154,7 +154,7 @@ public class CardEditingTests
 
         var described = segment.DescribeFades()!;
 
-        Assert.Contains("fade in 1 seconds", described);
+        Assert.Contains("fade in 1 second", described);
         Assert.Contains("fade out 2 seconds", described);
     }
 

@@ -61,10 +61,28 @@ public sealed class EditClipboard
         return EditResult.Ok($"copied {items.Count} item{(items.Count == 1 ? "" : "s")}");
     }
 
+    /// <summary>
+    /// On the programme track, copies and ripple-deletes the range. On any other
+    /// track, copies and removes only the items it copied: cutting a piece of
+    /// b-roll used to ripple-delete the programme under it, speech and all.
+    /// </summary>
     public EditResult Cut(Project project, TimelineMap map, TrackId trackId, TimeSelection selection)
     {
+        if (project.TrackOf(trackId) is { Locked: true } locked)
+        {
+            return EditResult.NoChange($"{locked.Name} is locked");
+        }
+
         var copied = Copy(project, map, trackId, selection);
         if (!copied.Changed) return copied;
+
+        if (project.TrackOf(trackId) is { Kind: not TrackKind.Programme })
+        {
+            var items = project.ItemsOn(trackId).Where(i => Overlaps(map, i, selection)).ToList();
+            foreach (var item in items) project.Overlays.Remove(item);
+
+            return EditResult.Ok($"cut {items.Count} item{(items.Count == 1 ? "" : "s")}");
+        }
 
         var removed = EditOperations.RippleDelete(project, selection);
         return removed.Changed

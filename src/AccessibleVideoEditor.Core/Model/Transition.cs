@@ -64,7 +64,7 @@ public sealed class Transition
     {
         if (Type == TransitionType.Cut && !HasSound) return "cut";
 
-        var parts = new List<string> { FfmpegName, $"{Duration:0.##} seconds" };
+        var parts = new List<string> { FfmpegName, Timecode.Seconds(Duration) };
 
         if (HasSound)
         {
