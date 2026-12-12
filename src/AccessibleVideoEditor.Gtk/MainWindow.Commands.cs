@@ -142,9 +142,9 @@ public sealed partial class MainWindow
         });
         Action("capture.viewfinder", EnterViewfinder);
         Action("capture.describeShot", DescribeShot);
-        Action("track.mute", () => ToggleTrack(t => t.Muted = !t.Muted));
-        Action("track.solo", () => ToggleTrack(t => t.Soloed = !t.Soloed));
-        Action("track.lock", () => ToggleTrack(t => t.Locked = !t.Locked));
+        Action("track.mute", () => ToggleTrack("mute track", t => t.Muted = !t.Muted));
+        Action("track.solo", () => ToggleTrack("solo track", t => t.Soloed = !t.Soloed));
+        Action("track.lock", () => ToggleTrack("lock track", t => t.Locked = !t.Locked));
 
         Action("play.toggle", TogglePlay);
         Action("play.audition", Audition);

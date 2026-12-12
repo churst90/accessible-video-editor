@@ -905,9 +905,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// The level of one track. There is no automatic ducking anywhere in this
-    /// application, so this is how a music bed is put under a voice - by
-    /// deciding it.
+    /// The level of one track, added to each item's own level in the render.
+    /// A music bed also ducks under the programme by itself; this sets where
+    /// it sits when nobody is speaking.
     /// </summary>
     private void SetTrackVolume()
     {
@@ -919,16 +919,22 @@ public sealed partial class MainWindow
             "Set",
             text =>
             {
-                if (!double.TryParse(text, out var db))
+                // The same culture it was written in, so a comma locale cannot misread "-6.5".
+                if (!double.TryParse(text, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var db))
                 {
                     Announce("say a number of decibels, like minus 12", urgent: true);
                     return;
                 }
 
-                track.GainDb = Math.Clamp(db, -60, 12);
+                Apply("track level", p =>
+                {
+                    var changed = p.TrackOf(track.Id)!;
+                    changed.GainDb = Math.Clamp(db, -60, 12);
+                    return EditResult.Ok($"{changed.Name} at {changed.GainDb:0.#} dB");
+                });
 
                 RebuildTrackRows();
-                Announce($"{track.Name} at {track.GainDb:0.#} dB", urgent: true);
             });
     }
 

@@ -513,17 +513,21 @@ public sealed partial class MainWindow
             });
     }
 
-    private void ToggleTrack(System.Action<Track> change)
+    /// <summary>Through the session, so it is undone like any edit and marks the project unsaved.</summary>
+    private void ToggleTrack(string label, System.Action<Track> change)
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } focused)
         {
             Announce("no track focused", urgent: true);
             return;
         }
 
-        change(track);
-        Refresh();
-        Announce(track.Describe(), urgent: true);
+        Apply(label, p =>
+        {
+            var track = p.TrackOf(focused.Id)!;
+            change(track);
+            return EditResult.Ok(track.Describe());
+        });
     }
 
     private void ToggleArm()
@@ -673,9 +677,12 @@ public sealed partial class MainWindow
             var name = entry.GetText().Trim();
             if (name.Length > 0)
             {
-                track.Name = name;
+                Apply("rename track", p =>
+                {
+                    p.TrackOf(track.Id)!.Name = name;
+                    return EditResult.Ok($"renamed to {name}");
+                });
                 RebuildTrackRows();
-                Announce($"renamed to {name}", urgent: true);
             }
 
             dialog.Close();
