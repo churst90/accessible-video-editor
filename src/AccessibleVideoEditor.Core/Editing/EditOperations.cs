@@ -48,7 +48,7 @@ public static class EditOperations
             if (anchor.Element != placed.Element.Id || anchor.Offset <= offset) continue;
 
             anchorRef.Set(new TimeAnchor(second.Id, anchor.Offset - offset));
-            warnings.Add("an overlay moved to the second half");
+            warnings.Add($"{anchorRef.Noun} moved to the second half");
         }
 
         return EditResult.Ok(
@@ -245,10 +245,15 @@ public static class EditOperations
         var before = map.Find(project.Spine[index - 1].Id);
         if (before is null) return EditResult.NoChange("nothing before this boundary");
 
-        if (!Extend(before.Element, delta, tail: true) || !Extend(after.Element, -delta, tail: false))
+        // Check both sides first: extending one and then finding the other
+        // cannot move would leave a half-made roll behind a "no change".
+        if (!CanExtend(before.Element) || !CanExtend(after.Element))
         {
             return EditResult.NoChange("these elements cannot be rolled");
         }
+
+        Extend(before.Element, delta, tail: true);
+        Extend(after.Element, -delta, tail: false);
 
         return EditResult.Ok(
             $"rolled {Timecode.Speak(Math.Abs(delta))} {(delta > 0 ? "later" : "earlier")}");
@@ -465,13 +470,18 @@ public static class EditOperations
         var element = project.Element(id);
         if (element is null) return EditResult.NoChange("no such segment");
 
+        // Say the time it occupies in the programme, which retiming and span
+        // padding both change, rather than the length of its raw media.
+        var wasEnabled = element.Enabled;
+        var before = wasEnabled ? TimelineMap.Build(project).Find(id)?.Duration : null;
+
         element.Enabled = !element.Enabled;
 
-        var length = TimelineMap.Build(project).Find(id)?.Duration ?? element.Duration;
+        var length = before ?? TimelineMap.Build(project).Find(id)?.Duration ?? element.Duration;
 
         return EditResult.Ok(element.Enabled
             ? $"restored, {Timecode.Speak(length)}"
-            : $"cut, {Timecode.Speak(element.Duration)}");
+            : $"cut, {Timecode.Speak(length)}");
     }
 
     /// <summary>
@@ -514,11 +524,13 @@ public static class EditOperations
         // noise; clearing the override keeps them in step.
         if (element is SpanElement span && trimmed == span.Text.Trim())
         {
+            if (element.Caption is null) return EditResult.NoChange("caption unchanged");
+
             element.Caption = null;
-            return EditResult.NoChange("caption unchanged");
+            return EditResult.Ok("caption updated");
         }
 
-        if (element.Caption == trimmed) return EditResult.NoChange("caption unchanged");
+        if ((element.Caption ?? string.Empty) == trimmed) return EditResult.NoChange("caption unchanged");
 
         element.Caption = trimmed.Length == 0 ? null : trimmed;
         return EditResult.Ok("caption updated");
@@ -773,7 +785,9 @@ public static class EditOperations
         var source = project.SourceOf(sourceId);
         if (source is null) return EditResult.NoChange("no such source");
 
-        var duration = length ?? source.Duration;
+        // A still has no duration of its own; the project supplies one, as it
+        // does for an insert.
+        var duration = length ?? (source.Kind == SourceKind.Image ? project.Settings.StillDuration : source.Duration);
         if (duration <= 0) return EditResult.NoChange($"{Path.GetFileName(source.Path)} has no duration");
 
         var map = TimelineMap.Build(project);
@@ -867,6 +881,9 @@ public static class EditOperations
                 a.Source == b.Source && Math.Abs(a.SourceOut - b.SourceIn) < 0.05,
             _ => false,
         };
+
+    private static bool CanExtend(SpineElement element) =>
+        element is SpanElement or ClipElement or HoleElement or PauseElement;
 
     private static bool Extend(SpineElement element, double delta, bool tail)
     {
@@ -1020,26 +1037,28 @@ public static class EditOperations
         return next is null ? project.Spine.Count : project.Spine.IndexOf(next.Element);
     }
 
-    private sealed record AnchorRef(Func<TimeAnchor> Get, Action<TimeAnchor> Set, string Owner);
+    private sealed record AnchorRef(Func<TimeAnchor> Get, Action<TimeAnchor> Set, string Owner, string Noun);
 
     private static IEnumerable<AnchorRef> AnchorsOf(Project project)
     {
         foreach (var item in project.Overlays)
         {
             var captured = item;
-            yield return new AnchorRef(() => captured.Start, a => captured.Start = a, captured.Describe());
+            yield return new AnchorRef(
+                () => captured.Start, a => captured.Start = a, captured.Describe(), "an overlay");
 
             if (captured.End is not null)
             {
                 yield return new AnchorRef(
-                    () => captured.End!.Value, a => captured.End = a, captured.Describe());
+                    () => captured.End!.Value, a => captured.End = a, captured.Describe(), "an overlay");
             }
         }
 
         foreach (var marker in project.Markers)
         {
             var captured = marker;
-            yield return new AnchorRef(() => captured.At, a => captured.At = a, captured.Describe());
+            yield return new AnchorRef(
+                () => captured.At, a => captured.At = a, captured.Describe(), "a marker");
         }
     }
 
