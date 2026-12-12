@@ -57,6 +57,7 @@ public static class Menus
             [("audio.effects", "win.audio.effects"), ("audio.advise", "win.audio.advise")],
             [("edit.automation", "win.edit.automation")],
             [("track.volume", "win.track.volume"), ("track.pan", "win.track.pan"), ("edit.detachAudio", "win.edit.detachAudio")],
+            [("overlay.music", "win.overlay.music"), ("music.duck", "win.music.duck")],
             [("edit.mute", "win.edit.mute")]));
 
         bar.AppendSubmenu("_Clean_up", Section(
@@ -75,7 +76,8 @@ public static class Menus
         bar.AppendSubmenu("_Insert", Section(
             [("track.add", "win.track.add"), ("insert.segment", "win.insert.segment")],
             [("overlay.card", "win.overlay.card"), ("overlay.title", "win.overlay.title"),
-             ("overlay.graphic", "win.overlay.graphic"), ("overlay.broll", "win.overlay.broll")],
+             ("overlay.graphic", "win.overlay.graphic"), ("overlay.broll", "win.overlay.broll"),
+             ("overlay.music", "win.overlay.music")],
             [("edit.insertHole", "win.edit.insertHole"), ("edit.marker", "win.edit.marker")],
             [("file.importMedia", "win.file.importMedia")]));
 
@@ -94,7 +96,7 @@ public static class Menus
             [("track.volume", "win.track.volume"), ("track.pan", "win.track.pan")],
             [("track.add", "win.track.add")],
             [("overlay.title", "win.overlay.title"), ("overlay.graphic", "win.overlay.graphic"),
-             ("overlay.broll", "win.overlay.broll")]));
+             ("overlay.broll", "win.overlay.broll"), ("overlay.music", "win.overlay.music")]));
 
         bar.AppendSubmenu("_Stream", Section(
             [("stream.starter", "win.stream.starter"), ("stream.newScene", "win.stream.newScene")],

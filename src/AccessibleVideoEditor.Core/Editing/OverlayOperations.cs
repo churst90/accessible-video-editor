@@ -135,6 +135,66 @@ public static class OverlayOperations
             SourceIn = sourceIn,
         });
 
+    /// <summary>
+    /// A music bed from here to the end. The end is anchored to the end of the
+    /// last element, as the edit format's is, so cutting or moving anything
+    /// before it carries the end along. Lengthening that last element, or
+    /// adding one after it, does not.
+    /// </summary>
+    public static EditResult AddMusic(Project project, double programmeTime, SourceId source)
+    {
+        if (project.Spine.LastOrDefault(e => e.Enabled) is not { } last)
+        {
+            return EditResult.NoChange("there is nothing to put music under");
+        }
+
+        var length = TimelineMap.Build(project).Duration - programmeTime;
+
+        return Place(project, TrackKind.Audio, programmeTime, length, (track, anchor) => new MusicItem
+        {
+            Id = Ids.NewItem(),
+            Track = track,
+            Start = anchor,
+            End = new TimeAnchor(last.Id, last.Duration),
+            Source = source,
+        });
+    }
+
+    /// <summary>The music bed playing at this moment, if any.</summary>
+    public static MusicItem? MusicAt(Project project, double programmeTime)
+    {
+        var map = TimelineMap.Build(project);
+
+        return project.Overlays.OfType<MusicItem>().Where(m => m.Enabled).FirstOrDefault(m =>
+        {
+            if (m.Start.Element.IsUnset) return true;
+            if (map.ResolveAnchor(m.Start) is not { } start) return false;
+
+            var end = m.End is { } anchor ? map.ResolveAnchor(anchor) : start + (m.Length ?? 0);
+            return end is { } e && programmeTime >= start && programmeTime < e;
+        });
+    }
+
+    /// <summary>
+    /// How far the bed under the cursor dips while the programme has sound. 0
+    /// stops it ducking; 30 is as far as it goes, which is near silence.
+    /// </summary>
+    public static EditResult SetDucking(Project project, double programmeTime, double duckDb)
+    {
+        if (MusicAt(project, programmeTime) is not { } bed) return EditResult.NoChange("no music here");
+
+        if (project.TrackOf(bed.Track) is { Locked: true } track)
+        {
+            return EditResult.NoChange($"{track.Name} is locked");
+        }
+
+        var depth = Math.Round(Math.Clamp(duckDb, 0, 30), 1, MidpointRounding.AwayFromZero);
+        if (Math.Abs(bed.DuckDb - depth) < 0.05) return EditResult.NoChange($"already {bed.Describe()}");
+
+        bed.DuckDb = depth;
+        return EditResult.Ok(depth > 0 ? $"music ducks {depth:0.#} dB under the programme" : "music no longer ducks");
+    }
+
     private static EditResult Place(
         Project project,
         TrackKind kind,

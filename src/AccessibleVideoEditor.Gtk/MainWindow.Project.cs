@@ -47,7 +47,8 @@ public sealed partial class MainWindow
             SourceKind.Video,
             source => Prompt("How long, in seconds", "4", "Add", length =>
             {
-                if (!double.TryParse(length, out var seconds) || seconds <= 0)
+                if (!double.TryParse(length, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var seconds) || seconds <= 0)
                 {
                     Announce("say a number of seconds", urgent: true);
                     return;
@@ -56,6 +57,13 @@ public sealed partial class MainWindow
                 Apply("b-roll", p =>
                     OverlayOperations.AddBroll(p, _cursor.ProgrammeTime, source, 0, seconds));
             })));
+
+        Action("overlay.music", () => ChooseSource(
+            "Music",
+            SourceKind.Audio,
+            source => Apply("music bed", p => OverlayOperations.AddMusic(p, _cursor.ProgrammeTime, source))));
+
+        Action("music.duck", SetDucking);
 
         Action("review.issues", ShowIssues);
         Action("review.describeEdit", () => Announce(ProjectReview.Describe(Project), urgent: true));
@@ -964,6 +972,32 @@ public sealed partial class MainWindow
                 });
 
                 RebuildTrackRows();
+            });
+    }
+
+    /// <summary>The prompt starts at the bed's current depth, so Enter keeps it.</summary>
+    private void SetDucking()
+    {
+        if (OverlayOperations.MusicAt(Project, _cursor.ProgrammeTime) is not { } bed)
+        {
+            Announce("no music here", urgent: true);
+            return;
+        }
+
+        Prompt(
+            "How far the music ducks under the programme, in dB. 0 for none",
+            bed.DuckDb.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
+            "Set",
+            text =>
+            {
+                if (!double.TryParse(text, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var db))
+                {
+                    Announce("say a number of decibels, like 9", urgent: true);
+                    return;
+                }
+
+                Apply("ducking", p => OverlayOperations.SetDucking(p, _cursor.ProgrammeTime, db));
             });
     }
 

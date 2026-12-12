@@ -771,6 +771,11 @@ public sealed partial class MainWindow
                 Run("overlay.graphic");
                 return true;
 
+            // Before plain Control B, which does not look at Alt.
+            case Gdk.Constants.KEY_b or Gdk.Constants.KEY_B when control && alt:
+                Run("overlay.music");
+                return true;
+
             case Gdk.Constants.KEY_b or Gdk.Constants.KEY_B when control:
                 Run("overlay.broll");
                 return true;
@@ -797,6 +802,10 @@ public sealed partial class MainWindow
 
             case Gdk.Constants.KEY_b or Gdk.Constants.KEY_B when shift && !control:
                 SetTrackPan();
+                return true;
+
+            case Gdk.Constants.KEY_d or Gdk.Constants.KEY_D when shift && !control && !alt:
+                Run("music.duck");
                 return true;
 
             // Before the plain Control case, which does not look at Shift and
@@ -1087,8 +1096,18 @@ public sealed partial class MainWindow
         var track = Project.TrackOf(_cursor.FocusedTrack ?? default);
         if (track is null) return false;
 
+        var shift = args.State.HasFlag(Gdk.ModifierType.ShiftMask);
+
         switch (args.Keyval)
         {
+            case Gdk.Constants.KEY_g or Gdk.Constants.KEY_G when shift:
+                Run("track.volume");
+                return true;
+
+            case Gdk.Constants.KEY_b or Gdk.Constants.KEY_B when shift:
+                Run("track.pan");
+                return true;
+
             case Gdk.Constants.KEY_m or Gdk.Constants.KEY_M:
                 Run("track.mute");
                 return true;

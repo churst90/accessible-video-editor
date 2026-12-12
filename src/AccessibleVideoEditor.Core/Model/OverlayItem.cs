@@ -135,7 +135,9 @@ public sealed class MusicItem : OverlayItem
     public double FadeIn { get; set; } = 2;
     public double FadeOut { get; set; } = 4;
 
-    public override string Describe() => $"music bed, {GainDb:0} dB";
+    public override string Describe() => DuckDb > 0
+        ? $"music bed, {GainDb:0} dB, ducks {DuckDb:0.#} dB"
+        : $"music bed, {GainDb:0} dB, no ducking";
 }
 
 public enum TitleStyle
