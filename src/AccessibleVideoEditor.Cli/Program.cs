@@ -210,6 +210,64 @@ try
             return 0;
         }
 
+        case "doctor":
+        {
+            // Plain sentences rather than a table, so a screen reader reads it
+            // straight through.
+            var tools = AccessibleVideoEditor.Core.Settings.AppSettings.Load().Tools;
+
+            if (args.Contains("--install-model"))
+            {
+                var models = ModelsFor(tools, args);
+                var last = -1;
+                var progress = new Progress<double>(f =>
+                {
+                    var percent = (int)(f * 100) / 10 * 10;
+                    if (percent == last) return;
+                    last = percent;
+                    Console.WriteLine($"Downloading the {models.Model} model, {percent} percent.");
+                });
+
+                var path = await models.EnsureAsync(progress);
+                Console.WriteLine($"The {models.Model} model is installed at {path}.");
+                return 0;
+            }
+
+            if (args.Contains("--install") && await AccessibleVideoEditor.Engine.Dependencies.InstallWithWingetAsync(
+                    new Progress<string>(Console.WriteLine)))
+            {
+                Console.WriteLine("Finished. Checking again.");
+            }
+
+            var statuses = AccessibleVideoEditor.Engine.Dependencies.Check(tools);
+            Console.WriteLine(AccessibleVideoEditor.Engine.Dependencies.Report(statuses));
+            return statuses.Any(x => !x.Found && !x.Optional) ? 1 : 0;
+        }
+
+        case "transcribe" when args.Length >= 2:
+        {
+            var tools = AccessibleVideoEditor.Core.Settings.AppSettings.Load().Tools;
+            var models = ModelsFor(tools, args);
+            var transcriber = new AccessibleVideoEditor.Engine.WhisperTranscriber(
+                tools.WhisperPython, tools.WhisperScript, models, tools.Ffmpeg);
+
+            var source = new Source { Id = Ids.NewSource(), Path = Path.GetFullPath(args[1]) };
+            var spans = await transcriber.TranscribeAsync(
+                source,
+                Path.Combine(Path.GetTempPath(), "videocli-transcribe"),
+                default,
+                new Progress<double>(f => Console.Error.WriteLine($"transcribing {f * 100:0} percent")),
+                new Progress<double>(f => Console.Error.WriteLine($"downloading model {f * 100:0} percent")));
+
+            foreach (var span in spans)
+            {
+                Console.WriteLine($"{Timecode.Format(span.SourceIn)} {span.Text}");
+            }
+
+            Console.WriteLine($"words written to {source.TranscriptPath}");
+            return 0;
+        }
+
         default:
             Usage();
             return 1;
@@ -221,6 +279,16 @@ catch (Exception exception)
     return 1;
 }
 
+static AccessibleVideoEditor.Engine.WhisperModels ModelsFor(
+    AccessibleVideoEditor.Core.Settings.ToolPaths tools,
+    string[] args)
+{
+    var at = Array.IndexOf(args, "--model");
+    var model = at >= 0 && at + 1 < args.Length ? args[at + 1] : tools.WhisperModel;
+    return new AccessibleVideoEditor.Engine.WhisperModels(
+        tools.WhisperModelDirectory.Length > 0 ? tools.WhisperModelDirectory : null, model);
+}
+
 static void Usage()
 {
     Console.WriteLine("""
@@ -228,6 +296,12 @@ static void Usage()
 
           videocli new <dir> [name]   scaffold a project
           videocli info <dir>         print the timeline
+          videocli doctor             say what is installed and what is missing
+          videocli doctor --install-model [--model name]
+                                      download the Whisper model
+          videocli doctor --install   on Windows, install ffmpeg and mpv with winget
+          videocli transcribe <file> [--model name]
+                                      transcribe a file with word timings
           videocli export <dir>       write edit.md from project.json
           videocli import <dir>       reconcile edit.md back into project.json
           videocli devices            list cameras and microphones
