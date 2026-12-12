@@ -218,12 +218,17 @@ public sealed partial class ShotDescriber(
 
     // ---- the disk cache, keyed exactly as the waveform cache is -------------
 
-    public string CacheFileFor(Source source)
+    /// <summary>
+    /// Keyed on the file as it is now: a different size or date, or the file
+    /// found somewhere else, is a different cache entry.
+    /// </summary>
+    public string CacheFileFor(Source source, string? mediaPath = null)
     {
-        var info = new FileInfo(source.Path);
+        var path = mediaPath ?? source.Path;
+        var info = new FileInfo(path);
 
         var key = new StringBuilder()
-            .Append(source.Path).Append('|')
+            .Append(path).Append('|')
             .Append(info.Exists ? info.Length : 0).Append('|')
             .Append(info.Exists ? info.LastWriteTimeUtc.Ticks : 0)
             .ToString();
@@ -233,9 +238,9 @@ public sealed partial class ShotDescriber(
         return Path.Combine(cacheDirectory, $"shots-{hash}.json");
     }
 
-    public IReadOnlyList<Shot>? Cached(Source source)
+    public IReadOnlyList<Shot>? Cached(Source source, string? mediaPath = null)
     {
-        var file = CacheFileFor(source);
+        var file = CacheFileFor(source, mediaPath);
         if (!File.Exists(file)) return null;
 
         try
@@ -251,13 +256,13 @@ public sealed partial class ShotDescriber(
         }
     }
 
-    public void Cache(Source source, IReadOnlyList<Shot> shots)
+    public void Cache(Source source, IReadOnlyList<Shot> shots, string? mediaPath = null)
     {
         Directory.CreateDirectory(cacheDirectory);
 
         var index = new ShotIndex();
         index.Set(source.Id, shots);
 
-        File.WriteAllText(CacheFileFor(source), index.Serialise());
+        File.WriteAllText(CacheFileFor(source, mediaPath), index.Serialise());
     }
 }

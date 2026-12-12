@@ -35,12 +35,17 @@ public sealed class WaveformExtractor(
     public WaveformData? Peek(SourceId source) =>
         _memory.TryGetValue(source, out var data) ? data : null;
 
-    public string CacheFileFor(Source source)
+    /// <summary>
+    /// Keyed on the file as it is now: a different size or date, or the file
+    /// found somewhere else, is a different cache entry.
+    /// </summary>
+    public string CacheFileFor(Source source, string? mediaPath = null)
     {
-        var info = new FileInfo(source.Path);
+        var path = mediaPath ?? source.Path;
+        var info = new FileInfo(path);
 
         var key = new StringBuilder()
-            .Append(source.Path).Append('|')
+            .Append(path).Append('|')
             .Append(info.Exists ? info.Length : 0).Append('|')
             .Append(info.Exists ? info.LastWriteTimeUtc.Ticks : 0)
             .ToString();
@@ -50,30 +55,36 @@ public sealed class WaveformExtractor(
         return Path.Combine(Directory, $"wave-{hash}.peaks");
     }
 
-    public async Task<WaveformData?> LoadAsync(Source source, CancellationToken ct = default)
+    /// <param name="mediaPath">
+    /// Where the file is now, from <see cref="MediaPaths.Resolve(Project, Source)"/>;
+    /// without it, the source's own path is used as it stands.
+    /// </param>
+    public async Task<WaveformData?> LoadAsync(Source source, CancellationToken ct = default, string? mediaPath = null)
     {
         if (_memory.TryGetValue(source.Id, out var cached)) return cached;
-        if (!File.Exists(source.Path)) return null;
+
+        var path = mediaPath ?? source.Path;
+        if (!File.Exists(path)) return null;
 
         System.IO.Directory.CreateDirectory(Directory);
 
-        var cacheFile = CacheFileFor(source);
+        var cacheFile = CacheFileFor(source, path);
 
         var data = File.Exists(cacheFile)
             ? Read(source.Id, cacheFile)
-            : await ExtractAsync(source, cacheFile, ct).ConfigureAwait(false);
+            : await ExtractAsync(source.Id, path, cacheFile, ct).ConfigureAwait(false);
 
         if (data is not null) _memory[source.Id] = data;
 
         return data;
     }
 
-    private async Task<WaveformData?> ExtractAsync(Source source, string cacheFile, CancellationToken ct)
+    private async Task<WaveformData?> ExtractAsync(SourceId id, string mediaPath, string cacheFile, CancellationToken ct)
     {
         var request = new ProcessRequest(ffmpegPath,
         [
             "-hide_banner", "-loglevel", "error",
-            "-i", source.Path,
+            "-i", mediaPath,
             "-vn", "-ac", "1",
             "-ar", SampleRate.ToString(CultureInfo.InvariantCulture),
             "-f", "s16le", "-",
@@ -89,7 +100,7 @@ public sealed class WaveformExtractor(
             var samples = new short[bytes.Length / 2];
             Buffer.BlockCopy(bytes, 0, samples, 0, samples.Length * 2);
 
-            var data = WaveformData.FromSamples(source.Id, samples, SampleRate);
+            var data = WaveformData.FromSamples(id, samples, SampleRate);
 
             Write(cacheFile, data);
 

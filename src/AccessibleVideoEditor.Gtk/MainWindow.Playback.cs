@@ -103,7 +103,7 @@ public sealed partial class MainWindow
     private bool EnsureLoaded()
     {
         var missing = Project.Sources
-            .Where(source => !System.IO.File.Exists(ResolvePath(source.Path)))
+            .Where(source => !System.IO.File.Exists(ResolvePath(source)))
             .Select(source => System.IO.Path.GetFileName(source.Path))
             .ToList();
 
@@ -118,10 +118,7 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private string ResolvePath(string path) =>
-        System.IO.Path.IsPathRooted(path) || Project.RootPath is null
-            ? path
-            : System.IO.Path.Combine(Project.RootPath, path);
+    private string ResolvePath(Source source) => MediaPaths.Resolve(Project, source);
 
     private void Shuttle(double rate)
     {
@@ -170,7 +167,7 @@ public sealed partial class MainWindow
         if (!Project.Settings.AudioScrub || _player.IsPlaying || _followingPlayback) return;
         if (!_player.IsAvailable) return;
 
-        if (Project.Sources.Any(source => !System.IO.File.Exists(ResolvePath(source.Path)))) return;
+        if (Project.Sources.Any(source => !System.IO.File.Exists(ResolvePath(source)))) return;
 
         _player.Load(MpvEdl.Build(Project, _session.Map));
         _player.Scrub(_cursor.ProgrammeTime, Project.Settings.AudioScrubLength);

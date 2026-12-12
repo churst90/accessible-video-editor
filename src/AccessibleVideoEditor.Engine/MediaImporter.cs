@@ -45,9 +45,8 @@ public sealed class MediaImporter(FfmpegProbe? probe = null)
             return new ImportResult(null, $"{Path.GetFileName(path)} does not exist");
         }
 
-        var relative = project.RootPath is { } root
-            ? Path.GetRelativePath(root, path)
-            : path;
+        path = Path.GetFullPath(path);
+        var relative = MediaPaths.Store(project, path);
 
         if (project.Sources.FirstOrDefault(s => s.Path == relative) is { } already)
         {
@@ -60,12 +59,13 @@ public sealed class MediaImporter(FfmpegProbe? probe = null)
         if (kind == SourceKind.Image)
         {
             // Images have no duration and ffprobe reports nonsense for them.
-            source = new Source { Id = Ids.NewSource(), Path = relative, Kind = SourceKind.Image };
+            source = new Source { Id = Ids.NewSource(), Path = relative, LastKnownPath = path, Kind = SourceKind.Image };
         }
         else
         {
             source = await _probe.ProbeAsync(path, ct: ct).ConfigureAwait(false);
             source.Path = relative;
+            source.LastKnownPath = path;
             source.Kind = kind;
         }
 

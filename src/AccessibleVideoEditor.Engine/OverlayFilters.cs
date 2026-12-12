@@ -193,7 +193,7 @@ public static class OverlayFilters
                   + ":attack=20:release=400[ducked];[0:a][ducked]amix=inputs=2:normalize=0[aout]"
                 : "[0:a][bed]amix=inputs=2:normalize=0[aout]");
 
-        return new MusicMix(source.Path, filter);
+        return new MusicMix(MediaPaths.Resolve(project, source), filter);
     }
 
     internal static string Number(double value) =>

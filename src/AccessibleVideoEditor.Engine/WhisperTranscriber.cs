@@ -48,7 +48,9 @@ public sealed class WhisperTranscriber
     /// navigation and split-on-word-boundary possible, so the word timings are
     /// kept rather than only the sentence ranges. <paramref name="modelProgress"/>
     /// reports the one-off model download, <paramref name="progress"/> the
-    /// transcription itself, both as fractions.
+    /// transcription itself, both as fractions. <paramref name="mediaPath"/>
+    /// is where the file is now, from <see cref="MediaPaths.Resolve(Project, Source)"/>;
+    /// without it, the source's own path is used as it stands.
     /// </summary>
     public async Task<IReadOnlyList<SpanElement>> TranscribeAsync(
         Source source,
@@ -56,18 +58,20 @@ public sealed class WhisperTranscriber
         CancellationToken ct = default,
         IProgress<double>? progress = null,
         IProgress<double>? modelProgress = null,
-        string? prompt = null)
+        string? prompt = null,
+        string? mediaPath = null)
     {
+        var media = mediaPath ?? source.Path;
         Directory.CreateDirectory(workDirectory);
-        var outputPath = Path.Combine(workDirectory, Path.GetFileNameWithoutExtension(source.Path) + ".words.json");
+        var outputPath = Path.Combine(workDirectory, Path.GetFileNameWithoutExtension(media) + ".words.json");
 
         if (UsesPython)
         {
-            await RunPythonAsync(source.Path, outputPath, ct).ConfigureAwait(false);
+            await RunPythonAsync(media, outputPath, ct).ConfigureAwait(false);
         }
         else
         {
-            await RunEmbeddedAsync(source.Path, outputPath, workDirectory, prompt, progress, modelProgress, ct)
+            await RunEmbeddedAsync(media, outputPath, workDirectory, prompt, progress, modelProgress, ct)
                 .ConfigureAwait(false);
         }
 

@@ -239,10 +239,11 @@ public sealed partial class MainWindow
 
             var extractor = _waveforms;
             var target = source;
+            var path = ResolvePath(source);
 
             _ = Task.Run(async () =>
             {
-                var data = await extractor.LoadAsync(target).ConfigureAwait(false);
+                var data = await extractor.LoadAsync(target, mediaPath: path).ConfigureAwait(false);
                 if (data is null) return;
 
                 GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>

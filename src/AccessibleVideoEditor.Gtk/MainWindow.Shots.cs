@@ -63,7 +63,7 @@ public sealed partial class MainWindow
         }
 
         var (source, _) = here;
-        var path = ResolvePath(source.Path);
+        var path = ResolvePath(source);
 
         if (!File.Exists(path))
         {
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
         var describer = new ShotDescriber(CacheDirectory(), _settings.Tools.Ffmpeg, _settings.Tools.Claude);
 
         // A source described before, and unchanged since, costs nothing at all.
-        if (describer.Cached(source) is { Count: > 0 } cached)
+        if (describer.Cached(source, path) is { Count: > 0 } cached)
         {
             _shots.Set(source.Id, cached);
             _shotAnnouncer.Reset();
@@ -130,7 +130,7 @@ public sealed partial class MainWindow
                     });
                 })).ConfigureAwait(true);
 
-            describer.Cache(source, shots);
+            describer.Cache(source, shots, path);
 
             _shots.Set(source.Id, shots);
             _shotAnnouncer.Reset();

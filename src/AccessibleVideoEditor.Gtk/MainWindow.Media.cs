@@ -115,7 +115,8 @@ public sealed partial class MainWindow
                         source.Id.ToString()),
                     cancel.Token,
                     Quarters(p => $"transcribing, {p} percent"),
-                    Quarters(p => $"downloading the model, {p} percent")).ConfigureAwait(true);
+                    Quarters(p => $"downloading the model, {p} percent"),
+                    mediaPath: ResolvePath(source)).ConfigureAwait(true);
             }
             catch (OperationCanceledException)
             {
@@ -205,9 +206,7 @@ public sealed partial class MainWindow
 
             foreach (var (source, at) in sources)
             {
-                var path = System.IO.Path.IsPathRooted(source.Path) || Project.RootPath is null
-                    ? source.Path
-                    : System.IO.Path.Combine(Project.RootPath, source.Path);
+                var path = ResolvePath(source);
 
                 if (!System.IO.File.Exists(path)) continue;
 
@@ -447,9 +446,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var path = System.IO.Path.IsPathRooted(source.Path) || Project.RootPath is null
-            ? source.Path
-            : System.IO.Path.Combine(Project.RootPath, source.Path);
+        var path = ResolvePath(source);
 
         if (!System.IO.File.Exists(path))
         {

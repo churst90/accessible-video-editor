@@ -26,9 +26,7 @@ public static class MpvEdl
             var source = project.SourceOf(media.Source);
             if (source is null) continue;
 
-            var path = project.RootPath is { } root && !Path.IsPathRooted(source.Path)
-                ? Path.Combine(root, source.Path)
-                : source.Path;
+            var path = MediaPaths.Resolve(project, source);
 
             if (!first) builder.Append(';');
             first = false;

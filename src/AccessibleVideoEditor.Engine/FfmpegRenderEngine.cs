@@ -58,7 +58,7 @@ public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg", IProcessRun
                 var source = placed.Media is { } media ? project.SourceOf(media.Source) : null;
                 var sourcePath = source is null
                     ? string.Empty
-                    : Path.IsPathRooted(source.Path) ? source.Path : Path.Combine(root, source.Path);
+                    : MediaPaths.Resolve(project, source);
 
                 var arguments = SegmentFilters.Build(project, placed, quality, sourcePath, path);
                 await RunAsync(arguments, ct).ConfigureAwait(false);
@@ -249,11 +249,7 @@ public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg", IProcessRun
 
         if (music is not null)
         {
-            var path = Path.IsPathRooted(music.Path) || project.RootPath is null
-                ? music.Path
-                : Path.Combine(project.RootPath, music.Path);
-
-            arguments.AddRange(["-stream_loop", "-1", "-i", path]);
+            arguments.AddRange(["-stream_loop", "-1", "-i", music.Path]);
         }
 
         if (music is not null)

@@ -47,14 +47,26 @@ public static class ProjectJson
                ?? throw new InvalidDataException("project.json is empty.");
     }
 
+    /// <summary>
+    /// Saving somewhere new re-expresses every media path against the new
+    /// folder first; otherwise they stay relative to the old one.
+    /// </summary>
     public static async Task SaveAsync(Project project, string directory, CancellationToken cancellationToken = default)
     {
         Directory.CreateDirectory(directory);
+
+        if (!SameFolder(project.RootPath, directory)) MediaPaths.Rebase(project, directory);
 
         await SaveToAsync(project, Path.Combine(directory, FileName), cancellationToken).ConfigureAwait(false);
 
         project.RootPath = directory;
     }
+
+    private static bool SameFolder(string? a, string b) =>
+        a is not null && string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(a)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(b)),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
     /// <summary>
     /// Writes to a named file rather than to a project directory, for the

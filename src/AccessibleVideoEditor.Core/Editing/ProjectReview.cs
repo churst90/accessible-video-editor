@@ -29,7 +29,7 @@ public static class ProjectReview
             }
 
             if (placed.Media is { } media && project.SourceOf(media.Source) is { } source
-                && !File.Exists(source.Path))
+                && !File.Exists(MediaPaths.Resolve(project, source)))
             {
                 issues.Add(new Issue(
                     placed.ProgrammeStart,

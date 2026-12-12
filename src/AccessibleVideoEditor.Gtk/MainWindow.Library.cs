@@ -234,7 +234,7 @@ public sealed partial class MainWindow
 
             foreach (var source in sources)
             {
-                if (await extractor.LoadAsync(source).ConfigureAwait(true) is { } data)
+                if (await extractor.LoadAsync(source, mediaPath: ResolvePath(source)).ConfigureAwait(true) is { } data)
                 {
                     waveforms[source.Id] = data;
                 }
@@ -381,9 +381,7 @@ public sealed partial class MainWindow
 
         Announce("measuring the sound", urgent: true);
 
-        var path = System.IO.Path.IsPathRooted(source.Path) || Project.RootPath is null
-            ? source.Path
-            : System.IO.Path.Combine(Project.RootPath, source.Path);
+        var path = ResolvePath(source);
 
         QualityReport report;
 

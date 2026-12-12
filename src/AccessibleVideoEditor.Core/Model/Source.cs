@@ -5,8 +5,18 @@ public sealed class Source
 {
     public required SourceId Id { get; init; }
 
-    /// <summary>Relative to the project root, so projects stay portable.</summary>
+    /// <summary>
+    /// Relative to the project root, so projects stay portable. Open the file
+    /// through <see cref="MediaPaths.Resolve(Project, Source)"/>, never this
+    /// directly.
+    /// </summary>
     public required string Path { get; set; }
+
+    /// <summary>
+    /// Where the file was last found, absolute. Lets a project folder moved
+    /// on its own still find media that stayed put.
+    /// </summary>
+    public string? LastKnownPath { get; set; }
 
     public SourceKind Kind { get; set; } = SourceKind.Video;
 
