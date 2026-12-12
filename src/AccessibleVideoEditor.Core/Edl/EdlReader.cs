@@ -331,7 +331,9 @@ public static partial class EdlReader
     private static (string Directive, Dictionary<string, string> Args, string Quoted) ParseDirective(string line)
     {
         var body = line[1..];
-        var quoted = QuotedPattern().Match(body) is { Success: true } q ? q.Groups[1].Value : string.Empty;
+        var quoted = QuotedPattern().Match(body) is { Success: true } q
+            ? q.Groups[1].Value.Replace("\"\"", "\"")
+            : string.Empty;
         body = QuotedPattern().Replace(body, " ");
 
         var tokens = body.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -362,6 +364,6 @@ public static partial class EdlReader
     [GeneratedRegex(@"^\[(?<in>[^\]\->]+)->\s*(?<out>[^\]]+)\]\s*(?<text>.*)$")]
     private static partial Regex SpanPattern();
 
-    [GeneratedRegex("\"([^\"]*)\"")]
+    [GeneratedRegex("\"((?:[^\"]|\"\")*)\"")]
     private static partial Regex QuotedPattern();
 }

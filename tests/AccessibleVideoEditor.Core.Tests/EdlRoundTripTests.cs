@@ -872,4 +872,17 @@ public class EdlRoundTripTests
         var ids = reread.Spine.Select(e => e.Id).ToList();
         Assert.Equal(ids.Count, ids.Distinct().Count());
     }
+
+    [Fact]
+    public void A_quote_inside_a_title_or_note_survives_the_round_trip()
+    {
+        var project = EdlReader.Read(Sample);
+        project.Overlays.OfType<TitleItem>().Single().Text = "The \"quick\" fix";
+        project.Spine.OfType<HoleElement>().Single().Note = "say \"hello\"";
+
+        var back = EdlReader.Read(EdlWriter.Write(project));
+
+        Assert.Equal("The \"quick\" fix", back.Overlays.OfType<TitleItem>().Single().Text);
+        Assert.Equal("say \"hello\"", back.Spine.OfType<HoleElement>().Single().Note);
+    }
 }

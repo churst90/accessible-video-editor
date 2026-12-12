@@ -20,6 +20,11 @@ public static class EditOperations
     public static EditResult SplitAt(Project project, double programmeTime)
     {
         var map = TimelineMap.Build(project);
+        if (map.Duration > 0 && programmeTime > map.Duration + Epsilon)
+        {
+            return EditResult.NoChange("past the end, nothing to split");
+        }
+
         if (map.Locate(programmeTime) is not { } placed)
         {
             return EditResult.NoChange("nothing to split");

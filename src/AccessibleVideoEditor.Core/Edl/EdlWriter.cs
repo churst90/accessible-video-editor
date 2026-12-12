@@ -86,7 +86,7 @@ public static class EdlWriter
 
             HoleElement hole =>
                 $"{prefix}!hole dur={Number(hole.Length)}" +
-                (hole.Note.Length > 0 ? $" \"{hole.Note}\"" : string.Empty),
+                (hole.Note.Length > 0 ? $" {Quote(hole.Note)}" : string.Empty),
 
             PauseElement pause => $"{prefix}!pause dur={Number(pause.Length)}",
 
@@ -109,7 +109,7 @@ public static class EdlWriter
 
                 case TitleItem title:
                     yield return
-                        $"!title \"{title.Text}\" style={title.Style.ToString().ToLowerInvariant()}" +
+                        $"!title {Quote(title.Text)} style={title.Style.ToString().ToLowerInvariant()}" +
                         $" cell={title.Placement.Cell}" +
                         (title.Placement.SubCell != 0 ? $" sub={title.Placement.SubCell}" : string.Empty) +
                         DelayOf(item) +
@@ -144,8 +144,14 @@ public static class EdlWriter
     private static string ArgPathOf(Project project, SourceId id)
     {
         var path = PathOf(project, id);
-        return path.Any(char.IsWhiteSpace) ? $"\"{path}\"" : path;
+        return path.Any(c => char.IsWhiteSpace(c) || c == '"') ? Quote(path) : path;
     }
+
+    /// <summary>
+    /// Quoted, with a quote inside written twice, as a spreadsheet does. Not a
+    /// backslash, which would mangle every Windows path.
+    /// </summary>
+    private static string Quote(string text) => $"\"{text.Replace("\"", "\"\"")}\"";
 
     private static string DelayOf(OverlayItem item) =>
         item.Start.Offset != 0 ? $" delay={Number(item.Start.Offset)}" : string.Empty;

@@ -385,6 +385,18 @@ public class EditingModelTests
     }
 
     [Fact]
+    public void Splitting_past_the_end_says_so()
+    {
+        var project = ThreeSpans();
+        var end = TimelineMap.Build(project).Duration;
+
+        var result = EditOperations.SplitAt(project, end + 5);
+
+        Assert.Equal("past the end, nothing to split", result.Announce());
+        Assert.Equal(3, project.Spine.Count);
+    }
+
+    [Fact]
     public void Splitting_a_card_is_refused_and_changes_nothing()
     {
         var project = Project.CreateDefault("card");
