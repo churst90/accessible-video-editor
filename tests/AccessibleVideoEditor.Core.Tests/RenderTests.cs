@@ -456,40 +456,6 @@ public class OverlayFilterTests
         // graph down rather than just looking wrong.
         Assert.Equal(expected, OverlayFilters.Escape(input));
     }
-
-    [Fact]
-    public void A_music_bed_is_mixed_and_ducked_under_the_programme()
-    {
-        var project = WithLowerThird(out var map);
-        var music = new Source { Id = Ids.NewSource(), Path = "bed.mp3", Duration = 120 };
-        project.Sources.Add(music);
-
-        project.Overlays.Add(new MusicItem
-        {
-            Id = Ids.NewItem(),
-            Track = project.Tracks.First(t => t.Kind == TrackKind.Audio).Id,
-            Source = music.Id,
-            GainDb = -20,
-            DuckDb = 9,
-            Start = new TimeAnchor(project.Spine[0].Id),
-            Length = 10,
-        });
-
-        var mix = OverlayFilters.Music(project, map)!;
-
-        Assert.Equal("bed.mp3", mix.Path);
-        Assert.Contains("volume=-20dB", mix.Filter);
-        Assert.Contains("sidechaincompress", mix.Filter);
-        Assert.Contains("[aout]", mix.Filter);
-    }
-
-    [Fact]
-    public void With_no_music_there_is_no_mix_to_apply()
-    {
-        var project = WithLowerThird(out var map);
-
-        Assert.Null(OverlayFilters.Music(project, map));
-    }
 }
 
 /// <summary>

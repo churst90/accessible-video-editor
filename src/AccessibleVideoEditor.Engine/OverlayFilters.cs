@@ -5,8 +5,8 @@ using AccessibleVideoEditor.Core.Timeline;
 namespace AccessibleVideoEditor.Engine;
 
 /// <summary>
-/// Composites the overlay tracks onto the joined programme: titles and cards,
-/// and the music bed underneath.
+/// Draws titles and cards onto the picture. Everything else on the overlay
+/// tracks is laid in by <see cref="FinalComposite"/>.
 /// </summary>
 public static class OverlayFilters
 {
@@ -174,30 +174,7 @@ public static class OverlayFilters
             .Replace("%", @"\%")
             .Replace("\n", " ");
 
-    /// <summary>
-    /// The music bed, ducked under the programme. Returns null when there is no
-    /// music, so the simple case stays a simple command.
-    /// </summary>
-    public static MusicMix? Music(Project project, TimelineMap map)
-    {
-        var music = project.Overlays.OfType<MusicItem>().FirstOrDefault(m => m.Enabled && !m.Muted);
-        if (music is null) return null;
-
-        var source = project.SourceOf(music.Source);
-        if (source is null) return null;
-
-        var filter =
-            $"[1:a]volume={Number(music.GainDb)}dB,afade=t=in:st=0:d={Number(music.FadeIn)}[bed];"
-            + (music.DuckDb > 0
-                ? $"[bed][0:a]sidechaincompress=threshold=0.05:ratio={Number(1 + music.DuckDb / 3)}"
-                  + ":attack=20:release=400[ducked];[0:a][ducked]amix=inputs=2:normalize=0[aout]"
-                : "[0:a][bed]amix=inputs=2:normalize=0[aout]");
-
-        return new MusicMix(MediaPaths.Resolve(project, source), filter);
-    }
-
     internal static string Number(double value) =>
         value.ToString("0.###", CultureInfo.InvariantCulture);
 }
 
-public sealed record MusicMix(string Path, string Filter);

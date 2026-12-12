@@ -204,8 +204,8 @@ public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg", IProcessRun
     }
 
     /// <summary>
-    /// The last pass: overlays drawn onto the joined picture, music mixed
-    /// underneath, and the master normalised for loudness.
+    /// The last pass: the overlay tracks laid over the joined picture, every
+    /// sound mixed under it, and the master normalised for loudness.
     /// </summary>
     private async Task FinishAsync(
         Project project,
@@ -234,12 +234,13 @@ public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg", IProcessRun
             overlays = overlays is null ? reshape : $"{overlays},{reshape}";
         }
 
-        var music = OverlayFilters.Music(project, map);
-
         var loudness = quality == RenderQuality.Master ? "loudnorm=I=-14:TP=-1.5:LRA=11" : null;
 
+        var composite = FinalComposite.Build(
+            project, map, width, height, overlays, loudness, audioOnly: preset is { AudioOnly: true });
+
         // Nothing to add: the joined file is already the answer.
-        if (overlays is null && music is null && loudness is null && preset is null)
+        if (composite is null && preset is null)
         {
             File.Copy(joined, output, overwrite: true);
             return;
@@ -247,25 +248,13 @@ public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg", IProcessRun
 
         var arguments = new List<string> { "-y", "-hide_banner", "-loglevel", "error", "-i", joined };
 
-        if (music is not null)
+        if (composite is not null)
         {
-            arguments.AddRange(["-stream_loop", "-1", "-i", music.Path]);
+            arguments.AddRange(composite.Inputs);
+            arguments.AddRange(["-filter_complex", composite.Graph]);
+            if (preset is not { AudioOnly: true }) arguments.AddRange(["-map", composite.Video ?? "0:v"]);
+            arguments.AddRange(["-map", composite.Audio]);
         }
-
-        if (music is not null)
-        {
-            var graph = music.Filter;
-            if (overlays is not null) graph = $"[0:v]{overlays}[vout];{graph}";
-
-            arguments.AddRange(["-filter_complex", graph]);
-            arguments.AddRange(["-map", overlays is not null ? "[vout]" : "0:v", "-map", "[aout]"]);
-        }
-        else if (overlays is not null)
-        {
-            arguments.AddRange(["-vf", overlays]);
-        }
-
-        if (loudness is not null && music is null) arguments.AddRange(["-af", loudness]);
 
         if (preset is { AudioOnly: true })
         {
