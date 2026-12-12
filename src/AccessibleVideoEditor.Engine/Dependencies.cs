@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Core.Settings;
 
 namespace AccessibleVideoEditor.Engine;
@@ -125,7 +125,8 @@ public static class Dependencies
     /// </summary>
     public static async Task<bool> InstallWithWingetAsync(
         IProgress<string>? output = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IProcessRunner? runner = null)
     {
         if (!OperatingSystem.IsWindows()) return false;
 
@@ -136,23 +137,17 @@ public static class Dependencies
         {
             output?.Report($"Installing {id}.");
 
-            var info = new ProcessStartInfo(winget)
-            {
-                ArgumentList =
-                {
+            var result = await (runner ?? SystemProcessRunner.Default).RunAsync(
+                new ProcessRequest(winget,
+                [
                     "install", "--id", id, "--exact", "--scope", "user",
                     "--accept-package-agreements", "--accept-source-agreements",
-                },
-            };
-
-            using var process = Process.Start(info);
-            if (process is null) return false;
-
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+                ]),
+                ct).ConfigureAwait(false);
 
             // winget exits non-zero when the package is already installed, which
             // is not a failure worth stopping for.
-            output?.Report($"winget finished {id} with code {process.ExitCode}.");
+            output?.Report($"winget finished {id} with code {result.ExitCode}.");
         }
 
         return true;

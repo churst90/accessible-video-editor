@@ -1225,3 +1225,91 @@ public class LinuxCaptureDevicesProcessTests
         Assert.Empty(await new LinuxCaptureDevices(runner).EnumerateAsync(CaptureDeviceKind.Output));
     }
 }
+
+public class WhisperProcessTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), $"ave-whisper-{Guid.NewGuid():N}");
+
+    public WhisperProcessTests() => Directory.CreateDirectory(_directory);
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    private Source Take() => new() { Id = Ids.NewSource(), Path = Path.Combine(_directory, "take 1.mkv"), Duration = 10 };
+
+    /// <summary>A model file that is already there, so nothing is downloaded.</summary>
+    private WhisperModels InstalledModel()
+    {
+        var models = new WhisperModels(Path.Combine(_directory, "models"), "tiny");
+        Directory.CreateDirectory(models.Directory);
+        File.WriteAllText(models.ModelPath, "not a real model");
+        return models;
+    }
+
+    [Fact]
+    public async Task Audio_for_whisper_is_16k_mono_from_the_take_and_a_failure_says_why()
+    {
+        var runner = new FakeProcessRunner().Printing(standardError: "take 1.mkv: Invalid data found\n", exitCode: 1);
+        var work = Path.Combine(_directory, "work");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new WhisperTranscriber(models: InstalledModel(), ffmpeg: "/opt/ffmpeg", runner: runner)
+                .TranscribeAsync(Take(), work));
+
+        Assert.Equal("ffmpeg could not read the audio: take 1.mkv: Invalid data found", error.Message);
+
+        var request = runner.Single;
+        Assert.Equal("/opt/ffmpeg", request.FileName);
+        Assert.Equal(Path.Combine(_directory, "take 1.mkv"), FakeProcessRunner.ValueOf(request, "-i"));
+        Assert.Equal("1", FakeProcessRunner.ValueOf(request, "-ac"));
+        Assert.Equal("16000", FakeProcessRunner.ValueOf(request, "-ar"));
+        Assert.Contains("-vn", request.Arguments);
+        Assert.Equal(Path.Combine(work, "take 1.16k.wav"), request.Arguments[^1]);
+        Assert.False(File.Exists(request.Arguments[^1]));
+    }
+
+    [Fact]
+    public async Task The_python_route_runs_the_script_and_reads_the_words_it_wrote()
+    {
+        var python = Path.Combine(_directory, "python");
+        var script = Path.Combine(_directory, "whisper_words.py");
+        File.WriteAllText(python, "");
+        File.WriteAllText(script, "");
+
+        var runner = new FakeProcessRunner().Returning(request =>
+        {
+            File.WriteAllText(FakeProcessRunner.ValueOf(request, "--out")!,
+                """{"segments":[{"start":1.5,"end":2.5,"text":" Hello there","words":[{"word":" Hello","start":1.5,"end":2.0}]}]}""");
+            return new ProcessResult(0);
+        });
+
+        var take = Take();
+        var spans = await new WhisperTranscriber(python, script, InstalledModel(), runner: runner)
+            .TranscribeAsync(take, Path.Combine(_directory, "work"));
+
+        var request = runner.Single;
+        Assert.Equal(python, request.FileName);
+        Assert.Equal([script, take.Path, "--out", Path.Combine(_directory, "work", "take 1.words.json")], request.Arguments);
+
+        var span = Assert.Single(spans);
+        Assert.Equal("Hello there", span.Text);
+        Assert.Equal(1.5, span.SourceIn);
+        Assert.Equal("Hello", Assert.Single(span.Words).Text);
+        Assert.Equal(Path.Combine(_directory, "work", "take 1.words.json"), take.TranscriptPath);
+    }
+
+    [Fact]
+    public async Task A_python_failure_reports_what_whisper_printed()
+    {
+        var python = Path.Combine(_directory, "python");
+        var script = Path.Combine(_directory, "whisper_words.py");
+        File.WriteAllText(python, "");
+        File.WriteAllText(script, "");
+
+        var runner = new FakeProcessRunner().Printing(standardError: "CUDA out of memory\n", exitCode: 1);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new WhisperTranscriber(python, script, runner: runner).TranscribeAsync(Take(), Path.Combine(_directory, "work")));
+
+        Assert.Equal("Whisper failed: CUDA out of memory", error.Message);
+    }
+}

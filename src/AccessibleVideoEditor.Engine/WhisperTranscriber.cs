@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using System.Text.Json;
 using AccessibleVideoEditor.Core;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 using Whisper.net;
 
 namespace AccessibleVideoEditor.Engine;
@@ -18,6 +18,7 @@ public sealed class WhisperTranscriber
     private readonly string? _scriptPath;
     private readonly WhisperModels _models;
     private readonly string _ffmpeg;
+    private readonly IProcessRunner _runner;
 
     /// <param name="pythonPath">
     /// Opt-in Python route. Used only when this and <paramref name="scriptPath"/>
@@ -27,8 +28,10 @@ public sealed class WhisperTranscriber
         string? pythonPath = null,
         string? scriptPath = null,
         WhisperModels? models = null,
-        string ffmpeg = "ffmpeg")
+        string ffmpeg = "ffmpeg",
+        IProcessRunner? runner = null)
     {
+        _runner = runner ?? SystemProcessRunner.Default;
         _pythonPath = string.IsNullOrWhiteSpace(pythonPath) ? null : pythonPath;
         _scriptPath = string.IsNullOrWhiteSpace(scriptPath) ? null : scriptPath;
         _models = models ?? new WhisperModels();
@@ -139,45 +142,34 @@ public sealed class WhisperTranscriber
     /// <summary>16 kHz mono, which is what whisper wants and all Whisper.net reads.</summary>
     private async Task ExtractAudioAsync(string mediaPath, string wavPath, CancellationToken ct)
     {
-        var info = new ProcessStartInfo(_ffmpeg)
-        {
-            ArgumentList =
-            {
+        var result = await _runner.RunAsync(
+            new ProcessRequest(_ffmpeg,
+            [
                 "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
                 "-i", mediaPath, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wavPath,
-            },
-            RedirectStandardError = true,
-        };
+            ]),
+            ct).ConfigureAwait(false);
 
-        using var process = Process.Start(info)
-                            ?? throw new InvalidOperationException("Could not start ffmpeg.");
-
-        var error = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-        if (process.ExitCode != 0)
+        if (!result.Succeeded)
         {
-            throw new InvalidOperationException($"ffmpeg could not read the audio: {error.Trim()}");
+            throw new InvalidOperationException($"ffmpeg could not read the audio: {result.StandardError.Trim()}");
         }
     }
 
+    /// <summary>
+    /// Output is read while it runs. This used to wait for the exit first, and
+    /// Whisper's progress on a long file fills the pipe, after which both
+    /// sides wait for ever.
+    /// </summary>
     private async Task RunPythonAsync(string mediaPath, string outputPath, CancellationToken ct)
     {
-        var info = new ProcessStartInfo(_pythonPath!)
+        var result = await _runner.RunAsync(
+            new ProcessRequest(_pythonPath!, [_scriptPath!, mediaPath, "--out", outputPath]),
+            ct).ConfigureAwait(false);
+
+        if (!result.Succeeded)
         {
-            ArgumentList = { _scriptPath!, mediaPath, "--out", outputPath },
-            RedirectStandardError = true,
-        };
-
-        using var process = Process.Start(info)
-                            ?? throw new InvalidOperationException("Could not start Whisper.");
-
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-        if (process.ExitCode != 0)
-        {
-            var error = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-            throw new InvalidOperationException($"Whisper failed: {error.Trim()}");
+            throw new InvalidOperationException($"Whisper failed: {result.StandardError.Trim()}");
         }
     }
 
