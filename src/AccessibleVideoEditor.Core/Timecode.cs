@@ -61,6 +61,10 @@ public static class Timecode
                 return false;
             }
 
+            // "NaN", "Infinity" and a minus inside the number ("1:-30", "--5")
+            // parse as numbers but are not timestamps.
+            if (!double.IsFinite(value) || value < 0 || part.StartsWith('-')) return false;
+
             total = total * 60 + value;
         }
 
