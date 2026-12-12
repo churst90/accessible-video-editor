@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using AccessibleVideoEditor.Core;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Core.Timeline;
 
 namespace AccessibleVideoEditor.Engine;
@@ -15,8 +15,10 @@ namespace AccessibleVideoEditor.Engine;
 /// one after it: changing a line re-renders that line, and reordering the video
 /// re-renders nothing at all.
 /// </summary>
-public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg") : IRenderEngine
+public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg", IProcessRunner? runner = null) : IRenderEngine
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     public async Task<RenderOutput> RenderAsync(
         Project project,
         RenderQuality quality,
@@ -470,23 +472,11 @@ public sealed class FfmpegRenderEngine(string ffmpegPath = "ffmpeg") : IRenderEn
 
     private async Task RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
-        var info = new ProcessStartInfo(ffmpegPath)
+        var result = await _runner.RunAsync(new ProcessRequest(ffmpegPath, arguments), ct).ConfigureAwait(false);
+
+        if (!result.Succeeded)
         {
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
-
-        foreach (var argument in arguments) info.ArgumentList.Add(argument);
-
-        using var process = Process.Start(info)
-                            ?? throw new InvalidOperationException("Could not start ffmpeg.");
-
-        var stderr = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-        if (process.ExitCode != 0)
-        {
-            var detail = stderr.Split('\n').LastOrDefault(line => line.Trim().Length > 0)?.Trim();
+            var detail = result.StandardError.Split('\n').LastOrDefault(line => line.Trim().Length > 0)?.Trim();
             throw new InvalidOperationException($"ffmpeg failed: {detail ?? "no detail"}");
         }
     }

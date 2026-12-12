@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using AccessibleVideoEditor.Core;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Core.Review;
 
 namespace AccessibleVideoEditor.Engine;
@@ -26,8 +26,11 @@ namespace AccessibleVideoEditor.Engine;
 public sealed partial class ShotDescriber(
     string cacheDirectory,
     string ffmpegPath = "ffmpeg",
-    string claudePath = "claude")
+    string claudePath = "claude",
+    IProcessRunner? runner = null)
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     /// <summary>
     /// The brief for locating yourself, which is a different question from the
     /// one <see cref="FrameDescriber.Prompt"/> asks.
@@ -61,32 +64,22 @@ public sealed partial class ShotDescriber(
     public async Task<IReadOnlyList<double>> DetectShotsAsync(
         string videoPath, double threshold = 0.3, CancellationToken ct = default)
     {
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            ArgumentList =
-            {
-                "-hide_banner", "-nostats",
-                "-i", videoPath,
-                "-filter:v", $"select='gt(scene,{threshold.ToString("0.##", CultureInfo.InvariantCulture)})',showinfo",
-                "-f", "null", "-",
-            },
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
+        var request = new ProcessRequest(ffmpegPath,
+        [
+            "-hide_banner", "-nostats",
+            "-i", videoPath,
+            "-filter:v", $"select='gt(scene,{threshold.ToString("0.##", CultureInfo.InvariantCulture)})',showinfo",
+            "-f", "null", "-",
+        ]);
 
         var times = new List<double> { 0 };
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return times;
+            // showinfo writes to stderr.
+            var result = await _runner.RunAsync(request, ct).ConfigureAwait(false);
 
-            // showinfo writes to stderr; read it before waiting or a long file
-            // fills the pipe buffer and the process never exits.
-            var report = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            foreach (Match match in PtsTime().Matches(report))
+            foreach (Match match in PtsTime().Matches(result.StandardError))
             {
                 if (double.TryParse(match.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture,
                         out var seconds)
@@ -118,7 +111,7 @@ public sealed partial class ShotDescriber(
         Action<int, int>? progress = null,
         CancellationToken ct = default)
     {
-        var describer = new FrameDescriber(ffmpegPath, claudePath);
+        var describer = new FrameDescriber(ffmpegPath, claudePath, _runner);
         var shots = new List<Shot>();
 
         for (var i = 0; i < starts.Count; i++)
@@ -164,23 +157,15 @@ public sealed partial class ShotDescriber(
     {
         // The shot brief rather than the review brief, so this does not need
         // FrameDescriber to grow a second mode.
-        var info = new ProcessStartInfo(claudePath)
-        {
-            ArgumentList = { "-p", string.Format(CultureInfo.InvariantCulture, Prompt, frame) },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(
+            claudePath,
+            ["-p", string.Format(CultureInfo.InvariantCulture, Prompt, frame)]);
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return string.Empty;
+            var result = await _runner.RunAsync(request, ct).ConfigureAwait(false);
 
-            var output = await process.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-            await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            return process.ExitCode == 0 ? output : string.Empty;
+            return result.Succeeded ? result.StandardOutput : string.Empty;
         }
         catch (Exception)
         {

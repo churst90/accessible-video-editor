@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using AccessibleVideoEditor.Core.Images;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Engine;
 
@@ -13,36 +13,32 @@ namespace AccessibleVideoEditor.Engine;
 /// a 400-pixel-wide copy answers all of it in milliseconds. The full resolution
 /// is only ever touched when something is actually exported.
 /// </summary>
-public sealed class ImageIo(string ffmpegPath = "ffmpeg", string ffprobePath = "ffprobe")
+public sealed class ImageIo(
+    string ffmpegPath = "ffmpeg",
+    string ffprobePath = "ffprobe",
+    IProcessRunner? runner = null)
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     /// <summary>Width, height and dots per inch, from the file's own metadata.</summary>
     public async Task<ImageFacts?> ProbeAsync(string path, CancellationToken ct = default)
     {
         if (!File.Exists(path)) return null;
 
-        var info = new ProcessStartInfo(ffprobePath)
-        {
-            ArgumentList =
-            {
-                "-v", "error",
-                "-select_streams", "v:0",
-                "-show_entries", "stream=width,height",
-                "-of", "json",
-                path,
-            },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(ffprobePath,
+        [
+            "-v", "error",
+            "-select_streams", "v:0",
+            "-show_entries", "stream=width,height",
+            "-of", "json",
+            path,
+        ]);
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return null;
+            var result = await _runner.RunAsync(request, ct).ConfigureAwait(false);
 
-            var output = await process.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            using var document = JsonDocument.Parse(output);
+            using var document = JsonDocument.Parse(result.StandardOutput);
 
             var stream = document.RootElement.GetProperty("streams").EnumerateArray().FirstOrDefault();
 
@@ -120,30 +116,18 @@ public sealed class ImageIo(string ffmpegPath = "ffmpeg", string ffprobePath = "
     {
         if (!File.Exists(path)) return null;
 
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            ArgumentList =
-            {
-                "-hide_banner", "-loglevel", "error",
-                "-i", path,
-                "-vf", $"scale={width}:-1:flags=area,format=gray",
-                "-frames:v", "1",
-                "-f", "rawvideo", "-pix_fmt", "gray", "-",
-            },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(ffmpegPath,
+        [
+            "-hide_banner", "-loglevel", "error",
+            "-i", path,
+            "-vf", $"scale={width}:-1:flags=area,format=gray",
+            "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "gray", "-",
+        ]);
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return null;
-
-            using var buffer = new MemoryStream();
-            await process.StandardOutput.BaseStream.CopyToAsync(buffer, ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            var bytes = buffer.ToArray();
+            var bytes = (await _runner.RunAsync(request, ct).ConfigureAwait(false)).Output;
             if (bytes.Length == 0) return null;
 
             // The height came from the aspect ratio rather than from us, so it
@@ -171,30 +155,18 @@ public sealed class ImageIo(string ffmpegPath = "ffmpeg", string ffprobePath = "
     {
         if (!File.Exists(path)) return null;
 
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            ArgumentList =
-            {
-                "-hide_banner", "-loglevel", "error",
-                "-i", path,
-                "-vf", $"scale={width}:-1:flags=area",
-                "-frames:v", "1",
-                "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
-            },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(ffmpegPath,
+        [
+            "-hide_banner", "-loglevel", "error",
+            "-i", path,
+            "-vf", $"scale={width}:-1:flags=area",
+            "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        ]);
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return null;
-
-            using var buffer = new MemoryStream();
-            await process.StandardOutput.BaseStream.CopyToAsync(buffer, ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            var bytes = buffer.ToArray();
+            var bytes = (await _runner.RunAsync(request, ct).ConfigureAwait(false)).Output;
             if (bytes.Length == 0) return null;
 
             var height = bytes.Length / (width * 3);
@@ -232,30 +204,18 @@ public sealed class ImageIo(string ffmpegPath = "ffmpeg", string ffprobePath = "
         int y,
         CancellationToken ct = default)
     {
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            ArgumentList =
-            {
-                "-hide_banner", "-loglevel", "error",
-                "-i", path,
-                "-vf", $"crop=1:1:{x}:{y}",
-                "-frames:v", "1",
-                "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
-            },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(ffmpegPath,
+        [
+            "-hide_banner", "-loglevel", "error",
+            "-i", path,
+            "-vf", $"crop=1:1:{x}:{y}",
+            "-frames:v", "1",
+            "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        ]);
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return null;
-
-            using var buffer = new MemoryStream();
-            await process.StandardOutput.BaseStream.CopyToAsync(buffer, ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            var bytes = buffer.ToArray();
+            var bytes = (await _runner.RunAsync(request, ct).ConfigureAwait(false)).Output;
 
             return bytes.Length >= 3 ? (bytes[0], bytes[1], bytes[2]) : null;
         }
@@ -514,7 +474,11 @@ public sealed class ImageIo(string ffmpegPath = "ffmpeg", string ffprobePath = "
                 : [])
             .ToList();
 
-        var overlay = painted.Count > 0 ? Path.GetTempFileName() + ".png" : null;
+        // Not GetTempFileName() + ".png": that creates an empty file under the
+        // original name too, and only the renamed copy was ever deleted.
+        var overlay = painted.Count > 0
+            ? Path.Combine(Path.GetTempPath(), $"videoedit-overlay-{Guid.NewGuid():N}.png")
+            : null;
 
         if (overlay is not null)
         {
@@ -559,21 +523,12 @@ public sealed class ImageIo(string ffmpegPath = "ffmpeg", string ffprobePath = "
 
         try
         {
-            var info = new ProcessStartInfo(ffmpegPath) { RedirectStandardError = true };
+            var result = await _runner.RunAsync(new ProcessRequest(ffmpegPath, arguments), ct)
+                .ConfigureAwait(false);
 
-            foreach (var argument in arguments) info.ArgumentList.Add(argument);
-
-            using var process = Process.Start(info);
-            if (process is null) return "could not start ffmpeg";
-
-            var error = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            if (overlay is not null && File.Exists(overlay)) File.Delete(overlay);
-
-            if (process.ExitCode != 0)
+            if (!result.Succeeded)
             {
-                return $"export failed: {error.Split('\n').FirstOrDefault(l => l.Trim().Length > 0)}";
+                return $"export failed: {result.StandardError.Split('\n').FirstOrDefault(l => l.Trim().Length > 0)}";
             }
 
             var size = new FileInfo(output).Length / 1_048_576.0;
@@ -583,6 +538,12 @@ public sealed class ImageIo(string ffmpegPath = "ffmpeg", string ffprobePath = "
         catch (Exception exception)
         {
             return $"export failed: {exception.Message}";
+        }
+        finally
+        {
+            // Also when ffmpeg could not be started at all, which used to leave
+            // the overlay behind in the temp directory.
+            if (overlay is not null && File.Exists(overlay)) File.Delete(overlay);
         }
     }
 

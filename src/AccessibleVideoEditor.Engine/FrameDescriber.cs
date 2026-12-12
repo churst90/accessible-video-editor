@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Engine;
 
@@ -14,8 +14,13 @@ namespace AccessibleVideoEditor.Engine;
 /// which means no key to store, no account to configure, and it uses whatever
 /// authentication is already working on this machine.
 /// </summary>
-public sealed class FrameDescriber(string ffmpegPath = "ffmpeg", string claudePath = "claude")
+public sealed class FrameDescriber(
+    string ffmpegPath = "ffmpeg",
+    string claudePath = "claude",
+    IProcessRunner? runner = null)
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     /// <summary>False when the CLI is not installed; the UI then says so plainly.</summary>
     public bool IsAvailable =>
         File.Exists(claudePath)
@@ -47,24 +52,19 @@ public sealed class FrameDescriber(string ffmpegPath = "ffmpeg", string claudePa
     {
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath) ?? ".");
 
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            ArgumentList =
-            {
+        var result = await _runner.RunAsync(
+            new ProcessRequest(ffmpegPath,
+            [
                 "-y", "-hide_banner", "-loglevel", "error",
                 "-ss", atSeconds.ToString("0.###", CultureInfo.InvariantCulture),
                 "-i", videoPath,
                 "-frames:v", "1", "-q:v", "2", outputPath,
-            },
-            RedirectStandardError = true,
-        };
+            ]),
+            ct).ConfigureAwait(false);
 
-        using var process = Process.Start(info);
-        if (process is null) return null;
-
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-        return File.Exists(outputPath) ? outputPath : null;
+        // The exit code as well as the file: a failed run leaves whatever was
+        // at this path before, which would be described as if it were new.
+        return result.Succeeded && File.Exists(outputPath) ? outputPath : null;
     }
 
     /// <summary>Describes an image that already exists on disk.</summary>
@@ -73,29 +73,20 @@ public sealed class FrameDescriber(string ffmpegPath = "ffmpeg", string claudePa
         if (!File.Exists(imagePath)) return "there is no frame to describe";
         if (!IsAvailable) return "the claude command is not installed, so frames cannot be described";
 
-        var info = new ProcessStartInfo(claudePath)
-        {
-            ArgumentList = { "-p", string.Format(CultureInfo.InvariantCulture, Prompt, imagePath) },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(
+            claudePath,
+            ["-p", string.Format(CultureInfo.InvariantCulture, Prompt, imagePath)]);
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return "could not start the claude command";
+            var result = await _runner.RunAsync(request, ct).ConfigureAwait(false);
 
-            var output = await process.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-            var error = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-            if (process.ExitCode != 0)
+            if (!result.Succeeded)
             {
-                return $"describing the frame failed: {Tidy(error)}";
+                return $"describing the frame failed: {Tidy(result.StandardError)}";
             }
 
-            var text = Tidy(output);
+            var text = Tidy(result.StandardOutput);
             return text.Length == 0 ? "nothing came back" : text;
         }
         catch (Exception exception)

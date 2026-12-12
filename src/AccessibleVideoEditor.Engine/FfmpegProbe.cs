@@ -1,8 +1,8 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using AccessibleVideoEditor.Core;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Engine;
 
@@ -11,8 +11,10 @@ namespace AccessibleVideoEditor.Engine;
 /// this build is personal-use, and shelling out keeps the x264 GPL question off
 /// the table until there is something to distribute.
 /// </summary>
-public sealed class FfmpegProbe(string ffprobePath = "ffprobe")
+public sealed class FfmpegProbe(string ffprobePath = "ffprobe", IProcessRunner? runner = null)
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     public async Task<Source> ProbeAsync(string path, SourceId? id = null, CancellationToken ct = default)
     {
         var json = await RunAsync(
@@ -98,29 +100,13 @@ public sealed class FfmpegProbe(string ffprobePath = "ffprobe")
 
     private async Task<string> RunAsync(string[] arguments, CancellationToken ct)
     {
-        var info = new ProcessStartInfo(ffprobePath)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var result = await _runner.RunAsync(new ProcessRequest(ffprobePath, arguments), ct).ConfigureAwait(false);
 
-        foreach (var argument in arguments)
+        if (!result.Succeeded)
         {
-            info.ArgumentList.Add(argument);
+            throw new InvalidOperationException($"ffprobe failed: {result.StandardError.Trim()}");
         }
 
-        using var process = Process.Start(info)
-                            ?? throw new InvalidOperationException($"Could not start {ffprobePath}.");
-
-        var output = await process.StandardOutput.ReadToEndAsync(ct).ConfigureAwait(false);
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-        if (process.ExitCode != 0)
-        {
-            var error = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-            throw new InvalidOperationException($"ffprobe failed: {error.Trim()}");
-        }
-
-        return output;
+        return result.StandardOutput;
     }
 }

@@ -1,9 +1,9 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using AccessibleVideoEditor.Core;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Core.Timeline;
 
 namespace AccessibleVideoEditor.Engine;
@@ -20,8 +20,13 @@ namespace AccessibleVideoEditor.Engine;
 /// for sighted collaborators, so it must never block anything: extraction runs
 /// off the UI thread and the timeline draws solid blocks until it arrives.
 /// </summary>
-public sealed class WaveformExtractor(string directory, string ffmpegPath = "ffmpeg")
+public sealed class WaveformExtractor(
+    string directory,
+    string ffmpegPath = "ffmpeg",
+    IProcessRunner? runner = null)
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     private const int SampleRate = 8000;
 
     public string Directory { get; } = directory;
@@ -65,32 +70,22 @@ public sealed class WaveformExtractor(string directory, string ffmpegPath = "ffm
 
     private async Task<WaveformData?> ExtractAsync(Source source, string cacheFile, CancellationToken ct)
     {
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            ArgumentList =
-            {
-                "-hide_banner", "-loglevel", "error",
-                "-i", source.Path,
-                "-vn", "-ac", "1",
-                "-ar", SampleRate.ToString(CultureInfo.InvariantCulture),
-                "-f", "s16le", "-",
-            },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(ffmpegPath,
+        [
+            "-hide_banner", "-loglevel", "error",
+            "-i", source.Path,
+            "-vn", "-ac", "1",
+            "-ar", SampleRate.ToString(CultureInfo.InvariantCulture),
+            "-f", "s16le", "-",
+        ]);
 
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return null;
+            var result = await _runner.RunAsync(request, ct).ConfigureAwait(false);
 
-            using var buffer = new MemoryStream();
-            await process.StandardOutput.BaseStream.CopyToAsync(buffer, ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+            if (!result.Succeeded) return null;
 
-            if (process.ExitCode != 0) return null;
-
-            var bytes = buffer.ToArray();
+            var bytes = result.Output;
             var samples = new short[bytes.Length / 2];
             Buffer.BlockCopy(bytes, 0, samples, 0, samples.Length * 2);
 

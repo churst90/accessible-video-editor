@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Vision;
 
@@ -10,13 +10,14 @@ namespace AccessibleVideoEditor.Vision;
 ///
 /// <b>Only ever opened by an explicit request.</b>
 /// </summary>
-public sealed class ViewfinderCamera(string ffmpegPath = "ffmpeg") : IDisposable
+public sealed class ViewfinderCamera(string ffmpegPath = "ffmpeg", IProcessRunner? runner = null) : IDisposable
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
     public const int Width = 160;
     public const int Height = 120;
     public const int Fps = 12;
 
-    private Process? _process;
+    private IRunningProcess? _process;
     private CancellationTokenSource? _cancel;
     private byte[]? _latest;
     private readonly Lock _gate = new();
@@ -32,31 +33,26 @@ public sealed class ViewfinderCamera(string ffmpegPath = "ffmpeg") : IDisposable
     {
         if (IsRunning) return "the viewfinder is already open";
 
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            ArgumentList =
-            {
-                "-hide_banner", "-loglevel", "error",
-                "-f", "v4l2",
-                "-framerate", Fps.ToString(CultureInfo.InvariantCulture),
-                "-i", device.Length > 0 ? device : "/dev/video0",
-                "-vf", $"scale={Width}:{Height}",
-                "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
-            },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest(ffmpegPath,
+        [
+            "-hide_banner", "-loglevel", "error",
+            "-f", "v4l2",
+            "-framerate", Fps.ToString(CultureInfo.InvariantCulture),
+            "-i", device.Length > 0 ? device : "/dev/video0",
+            "-vf", $"scale={Width}:{Height}",
+            "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+        ]);
 
         try
         {
-            _process = Process.Start(info);
-
-            if (_process is null) return "could not start the camera";
+            var process = _runner.Start(request);
+            _process = process;
 
             _cancel = new CancellationTokenSource();
+            var token = _cancel.Token;
 
-            _ = Task.Run(() => ReadAsync(_process, _cancel.Token), CancellationToken.None);
-            _ = Task.Run(() => WatchAsync(_process), CancellationToken.None);
+            _ = Task.Run(() => ReadAsync(process, token), CancellationToken.None);
+            _ = Task.Run(() => WatchAsync(process), CancellationToken.None);
 
             return $"viewfinder open on {device}";
         }
@@ -68,7 +64,7 @@ public sealed class ViewfinderCamera(string ffmpegPath = "ffmpeg") : IDisposable
         }
     }
 
-    private async Task ReadAsync(Process process, CancellationToken ct)
+    private async Task ReadAsync(IRunningProcess process, CancellationToken ct)
     {
         var size = Width * Height * 3;
         var buffer = new byte[size];
@@ -84,7 +80,7 @@ public sealed class ViewfinderCamera(string ffmpegPath = "ffmpeg") : IDisposable
                 // would put the face somewhere it is not.
                 while (filled < size)
                 {
-                    var read = await process.StandardOutput.BaseStream
+                    var read = await process.StandardOutput
                         .ReadAsync(buffer.AsMemory(filled, size - filled), ct)
                         .ConfigureAwait(false);
 
@@ -109,7 +105,7 @@ public sealed class ViewfinderCamera(string ffmpegPath = "ffmpeg") : IDisposable
         }
     }
 
-    private async Task WatchAsync(Process process)
+    private async Task WatchAsync(IRunningProcess process)
     {
         var error = await process.StandardError.ReadToEndAsync().ConfigureAwait(false);
 
@@ -135,7 +131,7 @@ public sealed class ViewfinderCamera(string ffmpegPath = "ffmpeg") : IDisposable
 
         try
         {
-            if (_process is { HasExited: false }) _process.Kill(entireProcessTree: true);
+            if (_process is { HasExited: false }) _process.Kill();
         }
         catch (Exception)
         {

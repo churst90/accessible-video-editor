@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Vision;
 
@@ -10,19 +10,47 @@ namespace AccessibleVideoEditor.Vision;
 /// available cannot switch on a webcam light. Only <see cref="ArmCheckAsync"/>
 /// touches hardware, and only when a track is deliberately armed.
 /// </summary>
-public sealed class LinuxCaptureDevices : ICaptureDevices
+public sealed class LinuxCaptureDevices(IProcessRunner? runner = null) : ICaptureDevices
 {
-    public Task<IReadOnlyList<CaptureDevice>> EnumerateAsync(
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
+    public async Task<IReadOnlyList<CaptureDevice>> EnumerateAsync(
         CaptureDeviceKind kind,
         CancellationToken ct = default) =>
-        Task.FromResult(kind switch
+        kind switch
         {
             CaptureDeviceKind.Camera => Cameras(),
-            CaptureDeviceKind.Microphone => Sources(monitors: false),
-            CaptureDeviceKind.SystemAudio => Sources(monitors: true),
-            CaptureDeviceKind.Output => Sinks(),
-            _ => (IReadOnlyList<CaptureDevice>)[],
-        });
+            CaptureDeviceKind.Microphone => await SourcesAsync(monitors: false, ct).ConfigureAwait(false),
+            CaptureDeviceKind.SystemAudio => await SourcesAsync(monitors: true, ct).ConfigureAwait(false),
+            CaptureDeviceKind.Output => await SinksAsync(ct).ConfigureAwait(false),
+            _ => [],
+        };
+
+    /// <summary>
+    /// What `pactl` prints for one kind of node, or null when it is not
+    /// installed, fails, or does not answer. A sound server that hangs must not
+    /// hang the device list with it.
+    /// </summary>
+    private async Task<string?> ListAsync(string kind, CancellationToken ct)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(4));
+
+        try
+        {
+            var result = await _runner.RunAsync(new ProcessRequest("pactl", ["list", kind]), timeout.Token)
+                .ConfigureAwait(false);
+
+            return result.Succeeded ? result.StandardOutput : null;
+        }
+        catch (Exception exception) when (
+            exception is System.ComponentModel.Win32Exception or FileNotFoundException
+            || (exception is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            // No pactl, or it did not answer. Nothing to offer rather than a crash.
+            return null;
+        }
+    }
 
     /// <summary>
     /// /dev/videoN with a name read from sysfs. A capture-capable device
@@ -54,70 +82,65 @@ public sealed class LinuxCaptureDevices : ICaptureDevices
     /// system-audio side; they are listed separately because recording your own
     /// output and recording a microphone are different intents.
     /// </summary>
-    private static IReadOnlyList<CaptureDevice> Sources(bool monitors)
+    private async Task<IReadOnlyList<CaptureDevice>> SourcesAsync(bool monitors, CancellationToken ct)
     {
         var devices = new List<CaptureDevice>();
 
-        try
+        // The verbose listing rather than `short`, because only it carries
+        // Description - the name a person would recognise. Node names like
+        // "alsa_input.pci-0000_c1_00.6.HiFi__Mic1__source" are unusable
+        // read aloud.
+        var output = await ListAsync("sources", ct).ConfigureAwait(false);
+        if (output is null) return devices;
+
+        // pactl prints Description before Sample Specification, so a device is
+        // only complete when the next one starts or the listing ends. Adding it
+        // at the Description line, as this once did, always saw zero channels.
+        string? id = null;
+        var description = string.Empty;
+        var channels = 0;
+
+        void Finish()
         {
-            // The verbose listing rather than `short`, because only it carries
-            // Description - the name a person would recognise. Node names like
-            // "alsa_input.pci-0000_c1_00.6.HiFi__Mic1__source" are unusable
-            // read aloud.
-            var info = new ProcessStartInfo("pactl")
+            if (id is null) return;
+
+            if (id.EndsWith(".monitor", StringComparison.Ordinal) == monitors)
             {
-                ArgumentList = { "list", "sources" },
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
+                devices.Add(new CaptureDevice(
+                    id,
+                    description.Length > 0 ? description : Friendly(id),
+                    monitors ? CaptureDeviceKind.SystemAudio : CaptureDeviceKind.Microphone,
+                    channels));
+            }
 
-            using var process = Process.Start(info);
-            if (process is null) return devices;
+            id = null;
+        }
 
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(4000);
+        foreach (var raw in output.Split('\n'))
+        {
+            var line = raw.Trim();
 
-            string? id = null;
-            var channels = 0;
-
-            foreach (var raw in output.Split('\n'))
+            if (line.StartsWith("Name:", StringComparison.Ordinal))
             {
-                var line = raw.Trim();
-
-                if (line.StartsWith("Name:", StringComparison.Ordinal))
-                {
-                    id = line["Name:".Length..].Trim();
-                    channels = 0;
-                }
-                else if (line.StartsWith("Sample Specification:", StringComparison.Ordinal))
-                {
-                    // "s16le 1ch 48000Hz" - the channel count decides whether a
-                    // per-channel choice is worth offering at all.
-                    var match = System.Text.RegularExpressions.Regex.Match(line, @"(\d+)ch");
-                    if (match.Success) channels = int.Parse(match.Groups[1].Value);
-                }
-                else if (line.StartsWith("Description:", StringComparison.Ordinal) && id is not null)
-                {
-                    var description = line["Description:".Length..].Trim();
-                    var isMonitor = id.EndsWith(".monitor", StringComparison.Ordinal);
-
-                    if (isMonitor == monitors)
-                    {
-                        devices.Add(new CaptureDevice(
-                            id,
-                            description.Length > 0 ? description : Friendly(id),
-                            monitors ? CaptureDeviceKind.SystemAudio : CaptureDeviceKind.Microphone,
-                            channels));
-                    }
-
-                    id = null;
-                }
+                Finish();
+                id = line["Name:".Length..].Trim();
+                description = string.Empty;
+                channels = 0;
+            }
+            else if (line.StartsWith("Description:", StringComparison.Ordinal))
+            {
+                description = line["Description:".Length..].Trim();
+            }
+            else if (line.StartsWith("Sample Specification:", StringComparison.Ordinal))
+            {
+                // "s16le 1ch 48000Hz" - the channel count decides whether a
+                // per-channel choice is worth offering at all.
+                var match = System.Text.RegularExpressions.Regex.Match(line, @"(\d+)ch");
+                if (match.Success) channels = int.Parse(match.Groups[1].Value);
             }
         }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or FileNotFoundException)
-        {
-            // No pactl. Nothing to offer rather than a crash.
-        }
+
+        Finish();
 
         return devices;
     }
@@ -127,51 +150,34 @@ public sealed class LinuxCaptureDevices : ICaptureDevices
     /// perfectly well record from an interface while listening on headphones,
     /// and assuming otherwise is how people end up monitoring the wrong thing.
     /// </summary>
-    private static IReadOnlyList<CaptureDevice> Sinks()
+    private async Task<IReadOnlyList<CaptureDevice>> SinksAsync(CancellationToken ct)
     {
         var devices = new List<CaptureDevice>();
 
-        try
+        var output = await ListAsync("sinks", ct).ConfigureAwait(false);
+        if (output is null) return devices;
+
+        string? id = null;
+
+        foreach (var raw in output.Split('\n'))
         {
-            var info = new ProcessStartInfo("pactl")
+            var line = raw.Trim();
+
+            if (line.StartsWith("Name:", StringComparison.Ordinal))
             {
-                ArgumentList = { "list", "sinks" },
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            };
-
-            using var process = Process.Start(info);
-            if (process is null) return devices;
-
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit(4000);
-
-            string? id = null;
-
-            foreach (var raw in output.Split('\n'))
-            {
-                var line = raw.Trim();
-
-                if (line.StartsWith("Name:", StringComparison.Ordinal))
-                {
-                    id = line["Name:".Length..].Trim();
-                }
-                else if (line.StartsWith("Description:", StringComparison.Ordinal) && id is not null)
-                {
-                    var description = line["Description:".Length..].Trim();
-
-                    devices.Add(new CaptureDevice(
-                        id,
-                        description.Length > 0 ? description : Friendly(id),
-                        CaptureDeviceKind.Output));
-
-                    id = null;
-                }
+                id = line["Name:".Length..].Trim();
             }
-        }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or FileNotFoundException)
-        {
-            // No pactl.
+            else if (line.StartsWith("Description:", StringComparison.Ordinal) && id is not null)
+            {
+                var description = line["Description:".Length..].Trim();
+
+                devices.Add(new CaptureDevice(
+                    id,
+                    description.Length > 0 ? description : Friendly(id),
+                    CaptureDeviceKind.Output));
+
+                id = null;
+            }
         }
 
         return devices;
