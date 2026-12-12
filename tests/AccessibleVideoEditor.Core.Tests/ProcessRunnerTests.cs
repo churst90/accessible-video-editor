@@ -15,12 +15,18 @@ namespace AccessibleVideoEditor.Core.Tests;
 /// </summary>
 public class SystemProcessRunnerTests
 {
-    private static ProcessRequest Shell(string script) => new("/bin/sh", ["-c", script]);
+    /// <summary>The same script for sh and for PowerShell, whichever this machine has.</summary>
+    private static ProcessRequest Shell(string sh, string powershell) =>
+        OperatingSystem.IsWindows()
+            ? new("powershell", ["-NoProfile", "-NonInteractive", "-Command", powershell])
+            : new("/bin/sh", ["-c", sh]);
 
     [Fact]
     public async Task Output_and_errors_come_back_separately_with_the_exit_code()
     {
-        var result = await SystemProcessRunner.Default.RunAsync(Shell("echo out; echo oops >&2; exit 3"));
+        var result = await SystemProcessRunner.Default.RunAsync(Shell(
+            "echo out; echo oops >&2; exit 3",
+            "[Console]::Out.WriteLine('out'); [Console]::Error.WriteLine('oops'); exit 3"));
 
         Assert.Equal(3, result.ExitCode);
         Assert.False(result.Succeeded);
@@ -31,7 +37,9 @@ public class SystemProcessRunnerTests
     [Fact]
     public async Task Output_is_bytes_not_text_so_pixels_survive()
     {
-        var result = await SystemProcessRunner.Default.RunAsync(Shell("printf '\\377\\000\\200'"));
+        var result = await SystemProcessRunner.Default.RunAsync(Shell(
+            "printf '\\377\\000\\200'",
+            "$o = [Console]::OpenStandardOutput(); $o.Write([byte[]](255, 0, 128), 0, 3); $o.Flush()"));
 
         Assert.Equal(new byte[] { 0xFF, 0x00, 0x80 }, result.Output);
     }
@@ -51,7 +59,7 @@ public class SystemProcessRunnerTests
         var started = DateTime.UtcNow;
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            SystemProcessRunner.Default.RunAsync(Shell("sleep 30"), cancel.Token));
+            SystemProcessRunner.Default.RunAsync(Shell("sleep 30", "Start-Sleep 30"), cancel.Token));
 
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
     }
@@ -60,7 +68,7 @@ public class SystemProcessRunnerTests
     public async Task A_long_running_process_can_be_told_to_finish_through_its_input()
     {
         using var process = SystemProcessRunner.Default.Start(
-            new ProcessRequest("/bin/sh", ["-c", "read line; echo got $line"]) { RedirectInput = true });
+            Shell("read line; echo got $line", "'got ' + [Console]::In.ReadLine()") with { RedirectInput = true });
 
         await process.StandardInput.WriteLineAsync("q");
         await process.StandardInput.FlushAsync();
@@ -74,7 +82,7 @@ public class SystemProcessRunnerTests
     [Fact]
     public void Killing_a_running_process_ends_it_and_killing_it_again_is_harmless()
     {
-        using var process = SystemProcessRunner.Default.Start(new ProcessRequest("/bin/sh", ["-c", "sleep 30"]));
+        using var process = SystemProcessRunner.Default.Start(Shell("sleep 30", "Start-Sleep 30"));
 
         process.Kill();
 
