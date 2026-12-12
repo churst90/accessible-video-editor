@@ -72,11 +72,11 @@ public class PreferencesTests
     }
 
     [Fact]
-    public void An_unset_whisper_environment_says_the_consequence()
+    public void An_unset_whisper_environment_says_the_built_in_one_is_used()
     {
         Assert.Contains(
             Preferences.Describe(new AppSettings()),
-            phrase => phrase.Contains("nothing will be transcribed", StringComparison.Ordinal));
+            phrase => phrase.Contains("runs inside the application", StringComparison.Ordinal));
     }
 
     [Fact]
