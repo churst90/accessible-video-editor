@@ -11,31 +11,28 @@ afternoon, M a few days, L a week or more. Done items leave this file and go to
 3. **Relink missing media.** A moved drive or renamed folder currently loses the project. Store paths relative to the project where possible; on open, list what is missing and offer to find it. M
 4. **Two-pass loudness and a loudness report.** Master render uses single-pass `loudnorm` to -14 LUFS. Measure first, then normalise, and say the integrated LUFS and true peak before and after. S
 5. **A sighted check of one render.** The measurements are good; they are not a substitute for someone confirming the picture is right. S
-6. **Fix key clashes in the stream and image views.** `F2` in the stream view is meant to rename a scene, but the window-level handler in `MainWindow.Keys.cs` takes it first and starts a master render. `Ctrl+Shift+P` (palette or announce in chat) and `Ctrl+Shift+L` (lower third or go live) need the same check. Moving a key is a decision, not a fix. S
-7. **Wire or remove keys that do nothing.** About fifteen registry bindings have no key handler, so `F1`, the keymap and the palette advertise keys that are silent when pressed. Among them: `Ctrl+Shift+M` mute, `Ctrl+Up` and `Ctrl+Down` zoom, `Ctrl+R` speed, `Ctrl+H` hole, `Ctrl+Y` redo, `Shift+Space` loop, `Shift+F3` find previous. The full list is in "Menu-only commands" in the manual. `WiringTests` checks menus reach handlers, not that keys do. M
+6. **Try the new key dispatch by ear.** Keys now go through `KeyMap`: a view's own key wins, Control and Alt chords mean what the registry says, and the palette runs what you choose. Check with Orca: that a text field keeps its keys, that menu items still read their shortcut, that the palette's 200 ms delay before running (`PaletteRunDelayMs`) lets the focus announcement finish, and that `Ctrl+M` and `Ctrl+Shift+P` doing something else in the Timeline and Stream views is acceptable. S
+7. **Wire the last unwired keys.** `Shift+Space` loop, `Shift+F3` find previous, `Alt+Arrows` nudge placement. Listed in "Keys that do not work yet" in the manual. S
 8. **Cut and publish one real video.** The deciding criterion for 1.0.
 
 ## Tests and tooling
 
-1. **Check every view for key conflicts.** `CommandContextExtensions.Panes()` leaves out `Stream` and `Images`, so `CommandRegistry.Conflicts()` has never looked at them. Including them reports nine clashes: some deliberate shadowing (`Space`, `I`, `O`), at least one real (`F2`, above). Mark the deliberate ones so the test can pass honestly. S
-2. **Test that every registry key has a handler.** Extend `WiringTests` to read `MainWindow.Keys.cs` and the accelerator list, and fail on any binding nothing handles. This is the check that would have caught the item above. M
+1. **Test that every registry key reaches a handler.** `KeyMap` now resolves every key, and `WiringTests` checks menu items and actions match ids. Still missing: a check that a key resolving to a command a view handles in its own switch actually has a case there. S
+2. **Key matching on non-US layouts.** Keys go through `gdk_key_event_get_match`, which finds the Latin key on layouts like Russian. Shifted symbols are still normalised for US only, and AZERTY digits are untested. Add a fallback that scans the keycode's keyvals for a Latin one. S
 3. **Pin the manual to the registry.** Extract the key tables from `docs/MANUAL.md` and check every key against `CommandRegistry`. The manual has drifted twice. S
 4. **Raise the mutation score on the editing core.** `EditOperations` and `TimelineMap` are at 61 percent. Most survivors left are untested range delete, ripple-mode paths, insert and overwrite boundaries. M
 5. **Assert spoken output.** About 100 surviving mutants in `EditOperations` are announcement strings - the wording can change to anything and no test fails. For a blind-first editor that string is the output. Assert the full announcement for each verb. M
-6. **Golden project files.** Commit a version-1 `project.json` fixture and test that it loads, before the first schema change. S
-7. **Engine, Playback and Vision coverage** (44, 20 and 30 percent) - blocked on the process abstraction below.
+6. **Engine, Playback and Vision coverage** (44, 20 and 30 percent) - blocked on the process abstraction below.
 
 ## Architecture
 
 The reasons are in [ARCHITECTURE.md](ARCHITECTURE.md). Do these before the Windows head, or the Windows head re-implements the GTK one.
 
 1. **An application layer.** New `AccessibleVideoEditor.App` project with an `EditorSession` that owns the edit session, workspace, cursor, clipboard, dirty flag and autosave, and runs commands by id. Move handlers out of `MainWindow.Commands.cs` one at a time. L
-2. **UI-neutral key map.** A `KeyGesture` type and resolver from key plus focused view to command id, replacing the switch in `MainWindow.Keys.cs`. Also unblocks keymap remapping. M
-3. **Process runner.** One `IProcessRunner` behind every ffmpeg, ffprobe, Whisper, `parec` and `claude` call, with fakes that return recorded output. M
-4. **Dispatcher and clock.** `IUiDispatcher` in place of `GLib.Functions.IdleAdd`, `IClock` and `ITimer` in place of `GLib.TimeoutAdd`, so autosave and playback ticks are testable. M
-5. **Announcement text out of GTK.** A narrator in App builds every sentence, so a second client speaks the same words. M
-6. **Platform paths.** `IAppPaths` for settings, secrets, caches and the Whisper venv instead of XDG paths in Core. S
-7. **Project migrations.** A version-to-version chain in `ProjectJson`. S
+2. **Process runner.** One `IProcessRunner` behind every ffmpeg, ffprobe, Whisper, `parec` and `claude` call, with fakes that return recorded output. M
+3. **Dispatcher and clock.** `IUiDispatcher` in place of `GLib.Functions.IdleAdd`, `IClock` and `ITimer` in place of `GLib.TimeoutAdd`, so autosave and playback ticks are testable. M
+4. **Announcement text out of GTK.** A narrator in App builds every sentence, so a second client speaks the same words. M
+5. **Move the views' key switches into the key map.** Each view still has a switch in `MainWindow.Keys.cs` for its own keys. Moving them to commands with handlers removes the last place a key can mean something the registry does not say. M
 
 ## Editing
 
@@ -99,6 +96,7 @@ Decided: a WPF head over the same Core. The spike in `spikes/AccessibleVideoEdit
 ## Small
 
 - Toolbar for sighted collaborators. S
+- Guard destructive commands against key auto-repeat. GTK4 does not say whether a press is a repeat, so holding Delete deletes many segments. Ignore a second press of the same destructive key within the repeat interval. S
 
 ## Deliberately not doing
 

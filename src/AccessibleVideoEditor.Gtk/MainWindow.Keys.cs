@@ -49,6 +49,14 @@ public sealed partial class MainWindow
             return true;
         }
 
+        // A view's own binding beats this handler's: F2 renames a scene in the
+        // stream view, and the view has to see the key to do it.
+        if (KeyEvents.GestureOf(sender, args.Keyval, args.State) is { } pressed
+            && KeyMap.Default.IsShadowed(pressed, Workspace.ContextOf(_workspace.Focused)))
+        {
+            return false;
+        }
+
         if (args.Keyval == Gdk.Constants.KEY_Menu || (args.Keyval == Gdk.Constants.KEY_F10 && shift))
         {
             ShowContextMenu();
@@ -87,27 +95,27 @@ public sealed partial class MainWindow
                 return true;
 
             case Gdk.Constants.KEY_F2 when control:
-                Run("renderPresets");
+                Run("render.presets");
                 return true;
 
             case Gdk.Constants.KEY_F2:
-                Run(shift ? "renderDraft" : "export");
+                Run(shift ? "render.draft" : "render.master");
                 return true;
 
             case Gdk.Constants.KEY_F5 when control && shift:
-                Run("chooseOutput");
+                Run("capture.output");
                 return true;
 
             case Gdk.Constants.KEY_F5 when control && args.State.HasFlag(Gdk.ModifierType.AltMask):
-                Run("chooseChannel");
+                Run("capture.channel");
                 return true;
 
             case Gdk.Constants.KEY_F5 when control:
-                Run("chooseDevice");
+                Run("capture.device");
                 return true;
 
             case Gdk.Constants.KEY_F5 when !shift:
-                Run("armTrack");
+                Run("track.arm");
                 return true;
 
             // R works where recording makes sense - the track editor and the
@@ -119,43 +127,43 @@ public sealed partial class MainWindow
             case Gdk.Constants.KEY_F5 when shift:
             case Gdk.Constants.KEY_R or Gdk.Constants.KEY_r
                 when !control && !alt && _workspace.Focused is Pane.Tracks or Pane.Timeline:
-                Run("record");
+                Run("capture.record");
                 return true;
 
             case Gdk.Constants.KEY_F3:
-                Run("find");
+                Run("transcript.find");
                 return true;
 
             case Gdk.Constants.KEY_F4 when control:
-                Run("audioAdvise");
+                Run("audio.advise");
                 return true;
 
             case Gdk.Constants.KEY_F4:
-                Run(shift ? "qualityAll" : "quality");
+                Run(shift ? "review.qualityAll" : "review.quality");
                 return true;
 
             case Gdk.Constants.KEY_F7:
-                Run("issues");
+                Run("review.issues");
                 return true;
 
             case Gdk.Constants.KEY_F8 when control && alt:
-                Run("shotDetail");
+                Run("review.shotDetail");
                 return true;
 
             case Gdk.Constants.KEY_F8 when control:
-                Run("describeShots");
+                Run("review.describeShots");
                 return true;
 
             case Gdk.Constants.KEY_F8:
-                Run(shift ? "describeEdit" : "describeFrame");
+                Run(shift ? "review.describeEdit" : "review.describeFrame");
                 return true;
 
             case Gdk.Constants.KEY_F9 when shift:
-                Run("monitor");
+                Run("capture.monitor");
                 return true;
 
             case Gdk.Constants.KEY_F9:
-                Run("viewfinder");
+                Run("capture.viewfinder");
                 return true;
 
             case Gdk.Constants.KEY_F12:
@@ -163,8 +171,9 @@ public sealed partial class MainWindow
                 Announce(WhereAmI(), true);
                 return true;
 
-            case Gdk.Constants.KEY_T or Gdk.Constants.KEY_t when control:
-                Run("addTrack");
+            // Not with Shift: that is a full-screen card.
+            case Gdk.Constants.KEY_T or Gdk.Constants.KEY_t when control && !shift:
+                Run("track.add");
                 return true;
         }
 
@@ -182,11 +191,62 @@ public sealed partial class MainWindow
         return false;
     }
 
+    /// <summary>
+    /// The last chance for a key: nothing in the focused view took it, so the
+    /// key map says which command it means here. This is what reaches the
+    /// commands that have a key in the registry and a menu item but no case
+    /// in any view's switch, and what replaced the application accelerators,
+    /// which fired before any view or text field saw the key.
+    /// </summary>
+    private bool OnUnhandledKey(Gtk_.EventControllerKey sender, Gtk_.EventControllerKey.KeyPressedSignalArgs args)
+    {
+        if (KeyEvents.GestureOf(sender, args.Keyval, args.State) is not { } gesture) return false;
+
+        // Tab moves between controls, Escape backs out and F10 opens the menu
+        // bar, everywhere.
+        if (gesture.Key is "Tab" or "Escape") return false;
+        if (gesture is { Key: "F10", Modifiers: KeyModifiers.None }) return false;
+
+        if (_window.GetFocus() is Gtk_.Editable or Gtk_.TextView && gesture.BelongsToText) return false;
+
+        if (KeyMap.Default.Resolve(gesture, Workspace.ContextOf(_workspace.Focused)) is not { } command) return false;
+
+        // A command a view handles in its own switch has no entry here. If
+        // the view let the key go, it had a reason, and saying "not wired"
+        // would be wrong.
+        if (!_commands.ContainsKey(command.Id)) return false;
+
+        Run(command.Id);
+        return true;
+    }
+
+    /// <summary>
+    /// A chord means what the registry says it means in this view, before the
+    /// view's own cases see it. The views were written when application
+    /// accelerators took Control and S and the like first, so many of their
+    /// letter cases do not check for Control: Control and N in the tracks
+    /// view would otherwise add a track instead of starting a project, and
+    /// Control, Shift and M in the timeline would list markers instead of
+    /// muting. Bare letters stay the view's.
+    /// </summary>
+    private bool RunChord(Gtk_.EventControllerKey sender, Gtk_.EventControllerKey.KeyPressedSignalArgs args, Pane pane)
+    {
+        if (KeyEvents.GestureOf(sender, args.Keyval, args.State) is not { } gesture) return false;
+        if ((gesture.Modifiers & (KeyModifiers.Ctrl | KeyModifiers.Alt)) == 0) return false;
+        if (_window.GetFocus() is Gtk_.Editable or Gtk_.TextView && gesture.BelongsToText) return false;
+
+        if (KeyMap.Default.Resolve(gesture, Workspace.ContextOf(pane)) is not { } command) return false;
+        if (!_commands.ContainsKey(command.Id)) return false;
+
+        Run(command.Id);
+        return true;
+    }
+
     private Gtk_.EventControllerKey KeysFor(Pane pane)
     {
         var controller = Gtk_.EventControllerKey.New();
 
-        controller.OnKeyPressed += (_, args) => pane switch
+        controller.OnKeyPressed += (sender, args) => RunChord(sender, args, pane) || pane switch
         {
             Pane.Timeline => OnTimelineKey(args),
             Pane.Tracks => OnTracksKey(args),
@@ -658,7 +718,7 @@ public sealed partial class MainWindow
     private void AddStreamKey()
     {
         var menu = Gio.Menu.New();
-        menu.AppendItem(Gio.MenuItem.New("Twitch stream key", "win.keyTwitch"));
+        menu.AppendItem(Gio.MenuItem.New("Twitch stream key", "win.stream.key"));
         menu.AppendItem(Gio.MenuItem.New("YouTube stream key", "win.keyYouTube"));
         menu.AppendItem(Gio.MenuItem.New("Facebook stream key", "win.keyFacebook"));
 
@@ -684,35 +744,35 @@ public sealed partial class MainWindow
             // sounds like. A transition is a navigable object here, so editing
             // one is a key rather than a dialog to go and find.
             case Gdk.Constants.KEY_m or Gdk.Constants.KEY_M when control:
-                Run("markerList");
+                Run("marker.list");
                 return true;
 
             case Gdk.Constants.KEY_m or Gdk.Constants.KEY_M when shift:
-                Run("removeMarker");
+                Run("marker.remove");
                 return true;
 
             case Gdk.Constants.KEY_m or Gdk.Constants.KEY_M when !control && !shift:
-                Run("marker");
+                Run("edit.marker");
                 return true;
 
             case Gdk.Constants.KEY_l or Gdk.Constants.KEY_L when control && shift:
-                Run("title");
+                Run("overlay.title");
                 return true;
 
             case Gdk.Constants.KEY_g or Gdk.Constants.KEY_G when control && !shift:
-                Run("graphic");
+                Run("overlay.graphic");
                 return true;
 
             case Gdk.Constants.KEY_b or Gdk.Constants.KEY_B when control:
-                Run("broll");
+                Run("overlay.broll");
                 return true;
 
             case Gdk.Constants.KEY_d or Gdk.Constants.KEY_D when control && alt:
-                Run("describeEdit");
+                Run("review.describeEdit");
                 return true;
 
             case Gdk.Constants.KEY_f or Gdk.Constants.KEY_F when control:
-                Run("find");
+                Run("transcript.find");
                 return true;
 
             case Gdk.Constants.KEY_x or Gdk.Constants.KEY_X when !control && !shift:
@@ -804,36 +864,36 @@ public sealed partial class MainWindow
 
             // Select by naming the range rather than marking both ends of it.
             case Gdk.Constants.KEY_a or Gdk.Constants.KEY_A when control && shift:
-                Run("selectTrack");
+                Run("select.track");
                 return true;
 
             case Gdk.Constants.KEY_a or Gdk.Constants.KEY_A when control:
-                Run("selectSegment");
+                Run("select.segment");
                 return true;
 
             case Gdk.Constants.KEY_n when !control && !alt && !shift:
-                Run("snap");
+                Run("edit.snap");
                 return true;
 
             case Gdk.Constants.KEY_r or Gdk.Constants.KEY_R when control && alt:
-                Run("rippleMode");
+                Run("edit.rippleMode");
                 return true;
 
             // Groups, effects and volume shapes.
             case Gdk.Constants.KEY_g or Gdk.Constants.KEY_G when control && shift:
-                Run("group");
+                Run("edit.group");
                 return true;
 
             case Gdk.Constants.KEY_g or Gdk.Constants.KEY_G when control && alt:
-                Run("groupList");
+                Run("group.list");
                 return true;
 
             case Gdk.Constants.KEY_e or Gdk.Constants.KEY_E when control && alt:
-                Run("audioEffects");
+                Run("audio.effects");
                 return true;
 
             case Gdk.Constants.KEY_a or Gdk.Constants.KEY_A when control && alt:
-                Run("audioAutomation");
+                Run("edit.automation");
                 return true;
 
             // A digit cuts to that camera angle - the same gesture as a digit
@@ -842,8 +902,14 @@ public sealed partial class MainWindow
                 SwitchAngle((int)(args.Keyval - Gdk.Constants.KEY_1) + 1);
                 return true;
 
-            case Gdk.Constants.KEY_semicolon when control && shift:
-                Announce(_cursor.Selection?.Describe() ?? "no selection", urgent: true);
+            // With Shift held GTK reports a colon, so a case for semicolon and
+            // Shift never matched: this key did nothing on a US layout. With
+            // nothing selected it describes the card under the cursor, which
+            // had a second case for the same key below and was unreachable.
+            case Gdk.Constants.KEY_semicolon or Gdk.Constants.KEY_colon when control && shift:
+                if (_cursor.Selection is { } selection) Announce(selection.Describe(), urgent: true);
+                else if (CardUnderCursor() is not null) DescribeCard();
+                else Announce("no selection", urgent: true);
                 return true;
 
             case Gdk.Constants.KEY_Delete when shift:
@@ -863,27 +929,27 @@ public sealed partial class MainWindow
                 return true;
 
             case Gdk.Constants.KEY_e when control:
-                Run("editCard");
+                Run("card.edit");
                 return true;
 
             case Gdk.Constants.KEY_f when control && shift:
-                Run("fade");
+                Run("edit.fade");
                 return true;
 
             case Gdk.Constants.KEY_d when control && shift:
-                Run("detachAudio");
+                Run("edit.detachAudio");
                 return true;
 
             case Gdk.Constants.KEY_f when control && alt:
-                Run("removeFillers");
+                Run("cleanup.fillers");
                 return true;
 
             case Gdk.Constants.KEY_s when control && alt:
-                Run("removeSilences");
+                Run("cleanup.silences");
                 return true;
 
             case Gdk.Constants.KEY_p when control && alt:
-                Run("pace");
+                Run("review.pace");
                 return true;
 
             case Gdk.Constants.KEY_bracketleft when alt:
@@ -897,10 +963,6 @@ public sealed partial class MainWindow
             case Gdk.Constants.KEY_z when control:
                 Announce(_session.Undo()?.Announce() ?? "nothing to undo", urgent: true);
                 Refresh();
-                return true;
-
-            case Gdk.Constants.KEY_semicolon when control && shift:
-                DescribeCard();
                 return true;
 
             case Gdk.Constants.KEY_semicolon when control:
@@ -971,36 +1033,36 @@ public sealed partial class MainWindow
         switch (args.Keyval)
         {
             case Gdk.Constants.KEY_comma:
-                Run("insert");
+                Run("edit.insert");
                 return true;
 
             case Gdk.Constants.KEY_period:
-                Run("overwrite");
+                Run("edit.overwrite");
                 return true;
 
             case Gdk.Constants.KEY_Return or Gdk.Constants.KEY_KP_Enter:
-                Run("insert");
+                Run("edit.insert");
                 return true;
 
             case Gdk.Constants.KEY_i or Gdk.Constants.KEY_I:
-                Run("import");
+                Run("file.importMedia");
                 return true;
 
             // Plain letters are safe here: nothing in the bin is a text field.
             case Gdk.Constants.KEY_U:
-                Run("subclipList");
+                Run("subclip.list");
                 return true;
 
             case Gdk.Constants.KEY_u:
-                Run("subclipCreate");
+                Run("subclip.create");
                 return true;
 
             case Gdk.Constants.KEY_M:
-                Run("multicamSync");
+                Run("multicam.sync");
                 return true;
 
             case Gdk.Constants.KEY_m:
-                Run("multicamCreate");
+                Run("multicam.create");
                 return true;
 
             default:
@@ -1016,23 +1078,23 @@ public sealed partial class MainWindow
         switch (args.Keyval)
         {
             case Gdk.Constants.KEY_m or Gdk.Constants.KEY_M:
-                Run("muteTrack");
+                Run("track.mute");
                 return true;
 
             case Gdk.Constants.KEY_s or Gdk.Constants.KEY_S:
-                Run("soloTrack");
+                Run("track.solo");
                 return true;
 
             case Gdk.Constants.KEY_l or Gdk.Constants.KEY_L:
-                Run("lockTrack");
+                Run("track.lock");
                 return true;
 
             case Gdk.Constants.KEY_n or Gdk.Constants.KEY_N:
-                Run("renameTrack");
+                Run("track.rename");
                 return true;
 
             case Gdk.Constants.KEY_Delete:
-                Run("removeTrack");
+                Run("track.remove");
                 return true;
 
             default:

@@ -1,5 +1,4 @@
 using AccessibleVideoEditor.Core.Commands;
-using Gtk_ = Gtk;
 
 namespace AccessibleVideoEditor.Gtk;
 
@@ -24,112 +23,112 @@ public static class Menus
         var bar = Gio.Menu.New();
 
         bar.AppendSubmenu("_File", Section(
-            [("file.new", "win.new"), ("file.open", "win.open"), ("file.recent", "win.recent")],
-            [("file.save", "win.save"), ("file.saveAs", "win.saveAs"), ("file.revert", "win.revert")],
-            [("file.importMedia", "win.import"), ("file.reloadEdl", "win.reloadEdl")],
-            [("render.draft", "win.renderDraft"), ("render.master", "win.export"),
-             ("render.presets", "win.renderPresets")],
-            [("file.exit", "win.quit")]));
+            [("file.new", "win.file.new"), ("file.open", "win.file.open"), ("file.recent", "win.file.recent")],
+            [("file.save", "win.file.save"), ("file.saveAs", "win.file.saveAs"), ("file.revert", "win.file.revert")],
+            [("file.importMedia", "win.file.importMedia"), ("file.reloadEdl", "win.file.reloadEdl")],
+            [("render.draft", "win.render.draft"), ("render.master", "win.render.master"),
+             ("render.presets", "win.render.presets")],
+            [("file.exit", "win.file.exit")]));
 
         bar.AppendSubmenu("_Edit", Section(
-            [("edit.undo", "win.undo"), ("edit.redo", "win.redo")],
-            [("edit.cut", "win.cut"), ("edit.copy", "win.copy"), ("edit.paste", "win.paste")],
-            [("edit.split", "win.split"), ("edit.heal", "win.heal")],
-            [("edit.rippleDelete", "win.rippleDelete"), ("edit.lift", "win.lift"),
-             ("edit.disable", "win.disable"), ("edit.mute", "win.mute")],
-            [("edit.trimHead", "win.trimHead"), ("edit.trimTail", "win.trimTail"),
-             ("edit.speed", "win.speed")],
-            [("edit.insertHole", "win.insertHole"), ("edit.marker", "win.marker")],
-            [("select.segment", "win.selectSegment"), ("select.track", "win.selectTrack"),
-             ("select.clear", "win.selectClear")],
-            [("edit.group", "win.group"), ("group.list", "win.groupList")],
-            [("edit.snap", "win.snap"), ("edit.rippleMode", "win.rippleMode")]));
+            [("edit.undo", "win.edit.undo"), ("edit.redo", "win.edit.redo")],
+            [("edit.cut", "win.edit.cut"), ("edit.copy", "win.edit.copy"), ("edit.paste", "win.edit.paste")],
+            [("edit.split", "win.edit.split"), ("edit.heal", "win.edit.heal")],
+            [("edit.rippleDelete", "win.edit.rippleDelete"), ("edit.lift", "win.edit.lift"),
+             ("edit.disable", "win.edit.disable"), ("edit.mute", "win.edit.mute")],
+            [("edit.trimHead", "win.edit.trimHead"), ("edit.trimTail", "win.edit.trimTail"),
+             ("edit.speed", "win.edit.speed")],
+            [("edit.insertHole", "win.edit.insertHole"), ("edit.marker", "win.edit.marker")],
+            [("select.segment", "win.select.segment"), ("select.track", "win.select.track"),
+             ("select.clear", "win.select.clear")],
+            [("edit.group", "win.edit.group"), ("group.list", "win.group.list")],
+            [("edit.snap", "win.edit.snap"), ("edit.rippleMode", "win.edit.rippleMode")]));
 
         bar.AppendSubmenu("_Media", Section(
-            [("file.importMedia", "win.import")],
-            [("subclip.create", "win.subclipCreate"), ("subclip.list", "win.subclipList")],
-            [("multicam.create", "win.multicamCreate"), ("multicam.sync", "win.multicamSync"),
-             ("multicam.switch", "win.multicamSwitch")],
-            [("edit.insert", "win.insert"), ("edit.overwrite", "win.overwrite")]));
+            [("file.importMedia", "win.file.importMedia")],
+            [("subclip.create", "win.subclip.create"), ("subclip.list", "win.subclip.list")],
+            [("multicam.create", "win.multicam.create"), ("multicam.sync", "win.multicam.sync"),
+             ("multicam.switch", "win.multicam.switch")],
+            [("edit.insert", "win.edit.insert"), ("edit.overwrite", "win.edit.overwrite")]));
 
         bar.AppendSubmenu("_Sound", Section(
-            [("audio.effects", "win.audioEffects"), ("audio.advise", "win.audioAdvise")],
-            [("edit.automation", "win.audioAutomation")],
-            [("track.volume", "win.trackVolume"), ("edit.detachAudio", "win.detachAudio")],
-            [("edit.mute", "win.mute")]));
+            [("audio.effects", "win.audio.effects"), ("audio.advise", "win.audio.advise")],
+            [("edit.automation", "win.edit.automation")],
+            [("track.volume", "win.track.volume"), ("edit.detachAudio", "win.edit.detachAudio")],
+            [("edit.mute", "win.edit.mute")]));
 
         bar.AppendSubmenu("_Clean_up", Section(
-            [("cleanup.fillers", "win.removeFillers"), ("cleanup.silences", "win.removeSilences")],
-            [("review.quality", "win.quality"), ("review.qualityAll", "win.qualityAll")],
-            [("review.pace", "win.pace")]));
+            [("cleanup.fillers", "win.cleanup.fillers"), ("cleanup.silences", "win.cleanup.silences")],
+            [("review.quality", "win.review.quality"), ("review.qualityAll", "win.review.qualityAll")],
+            [("review.pace", "win.review.pace")]));
 
         bar.AppendSubmenu("_Mark", Section(
-            [("edit.marker", "win.marker"), ("marker.remove", "win.removeMarker"),
-             ("marker.list", "win.markerList")],
-            [("review.issues", "win.issues"), ("review.describeEdit", "win.describeEdit")],
-            [("review.describeShots", "win.describeShots"), ("review.shotDetail", "win.shotDetail"),
-             ("cursor.previousShot", "win.previousShot"), ("cursor.nextShot", "win.nextShot")],
-            [("transcript.find", "win.find")]));
+            [("edit.marker", "win.edit.marker"), ("marker.remove", "win.marker.remove"),
+             ("marker.list", "win.marker.list")],
+            [("review.issues", "win.review.issues"), ("review.describeEdit", "win.review.describeEdit")],
+            [("review.describeShots", "win.review.describeShots"), ("review.shotDetail", "win.review.shotDetail"),
+             ("cursor.previousShot", "win.cursor.previousShot"), ("cursor.nextShot", "win.cursor.nextShot")],
+            [("transcript.find", "win.transcript.find")]));
 
         bar.AppendSubmenu("_Insert", Section(
-            [("track.add", "win.addTrack"), ("insert.segment", "win.insertSegment")],
-            [("overlay.card", "win.card"), ("overlay.title", "win.title"),
-             ("overlay.graphic", "win.graphic"), ("overlay.broll", "win.broll")],
-            [("edit.insertHole", "win.insertHole"), ("edit.marker", "win.marker")],
-            [("file.importMedia", "win.import")]));
+            [("track.add", "win.track.add"), ("insert.segment", "win.insert.segment")],
+            [("overlay.card", "win.overlay.card"), ("overlay.title", "win.overlay.title"),
+             ("overlay.graphic", "win.overlay.graphic"), ("overlay.broll", "win.overlay.broll")],
+            [("edit.insertHole", "win.edit.insertHole"), ("edit.marker", "win.edit.marker")],
+            [("file.importMedia", "win.file.importMedia")]));
 
         bar.AppendSubmenu("_View", Section(
-            [("view.next", "win.nextPane"), ("view.previous", "win.previousPane")],
-            [("granularity.coarser", "win.zoomOut"), ("granularity.finer", "win.zoomIn")],
-            [("cursor.where", "win.whereAmI"), ("speech.verbosity", "win.verbosity")],
-            [("capture.output", "win.chooseOutput")],
-            [("palette.open", "win.palette"), ("app.preferences", "win.preferences")]));
+            [("view.next", "win.view.next"), ("view.previous", "win.view.previous")],
+            [("granularity.coarser", "win.granularity.coarser"), ("granularity.finer", "win.granularity.finer")],
+            [("cursor.where", "win.cursor.where"), ("speech.verbosity", "win.speech.verbosity")],
+            [("capture.output", "win.capture.output")],
+            [("palette.open", "win.palette.open"), ("app.preferences", "win.app.preferences")]));
 
         bar.AppendSubmenu("_Timeline", Section(
-            [("cursor.previousSegment", "win.previousSegment"), ("cursor.nextSegment", "win.nextSegment")],
-            [("cursor.segmentStart", "win.segmentStart"), ("cursor.segmentEnd", "win.segmentEnd")],
-            [("transition.set", "win.setTransition"), ("transition.audition", "win.auditionTransition"),
-             ("transition.sound", "win.transitionSound"), ("transition.save", "win.saveTransition")],
-            [("track.volume", "win.trackVolume")],
-            [("track.add", "win.addTrack")],
-            [("overlay.title", "win.title"), ("overlay.graphic", "win.graphic"),
-             ("overlay.broll", "win.broll")]));
+            [("cursor.previousSegment", "win.cursor.previousSegment"), ("cursor.nextSegment", "win.cursor.nextSegment")],
+            [("cursor.segmentStart", "win.cursor.segmentStart"), ("cursor.segmentEnd", "win.cursor.segmentEnd")],
+            [("transition.set", "win.transition.set"), ("transition.audition", "win.transition.audition"),
+             ("transition.sound", "win.transition.sound"), ("transition.save", "win.transition.save")],
+            [("track.volume", "win.track.volume")],
+            [("track.add", "win.track.add")],
+            [("overlay.title", "win.overlay.title"), ("overlay.graphic", "win.overlay.graphic"),
+             ("overlay.broll", "win.overlay.broll")]));
 
         bar.AppendSubmenu("_Stream", Section(
-            [("stream.starter", "win.streamStarter"), ("stream.newScene", "win.streamScene")],
-            [("stream.connectChat", "win.streamConnectTwitch"),
-             ("stream.youtube", "win.streamConnectYouTube"),
-             ("stream.facebook", "win.streamConnectFacebook"),
-             ("stream.capabilities", "win.streamCapabilities")],
-            [("stream.deleteMessage", "win.streamDelete"), ("stream.timeout", "win.streamTimeout"),
-             ("stream.ban", "win.streamBan"), ("stream.announce", "win.streamAnnounce")],
-            [("stream.music", "win.streamMusic"), ("stream.addMusic", "win.streamAddMusic"),
-             ("stream.musicNext", "win.streamMusicNext"), ("stream.musicShuffle", "win.streamMusicShuffle"),
-             ("stream.musicStop", "win.streamMusicStop")],
-            [("stream.key", "win.keyTwitch"), ("stream.secrets", "win.streamSecrets")],
-            [("stream.health", "win.streamHealth"), ("stream.meter", "win.streamMeter")],
-            [("stream.preflight", "win.streamPreflight"), ("stream.golive", "win.streamLive")]));
+            [("stream.starter", "win.stream.starter"), ("stream.newScene", "win.stream.newScene")],
+            [("stream.connectChat", "win.stream.connectChat"),
+             ("stream.youtube", "win.stream.youtube"),
+             ("stream.facebook", "win.stream.facebook"),
+             ("stream.capabilities", "win.stream.capabilities")],
+            [("stream.deleteMessage", "win.stream.deleteMessage"), ("stream.timeout", "win.stream.timeout"),
+             ("stream.ban", "win.stream.ban"), ("stream.announce", "win.stream.announce")],
+            [("stream.music", "win.stream.music"), ("stream.addMusic", "win.stream.addMusic"),
+             ("stream.musicNext", "win.stream.musicNext"), ("stream.musicShuffle", "win.stream.musicShuffle"),
+             ("stream.musicStop", "win.stream.musicStop")],
+            [("stream.key", "win.stream.key"), ("stream.secrets", "win.stream.secrets")],
+            [("stream.health", "win.stream.health"), ("stream.meter", "win.stream.meter")],
+            [("stream.preflight", "win.stream.preflight"), ("stream.golive", "win.stream.golive")]));
 
         bar.AppendSubmenu("_Picture", Section(
-            [("image.open", "win.imageOpen"), ("image.describe", "win.imageDescribe")],
-            [("image.fixScan", "win.imageFixScan"), ("image.straighten", "win.imageStraighten"),
-             ("image.split", "win.imageSplit")],
-            [("image.cropContent", "win.imageCropContent"), ("image.resetCrop", "win.imageResetCrop"),
-             ("image.lock", "win.imageAspectLock")],
-            [("image.draw", "win.imageDraw"), ("image.card", "win.imageCard")],
-            [("image.correct", "win.imageCorrect"), ("image.advise", "win.imageAdvise"),
-             ("image.levels", "win.imageLevel"), ("image.histogram", "win.imageHistogram"),
-             ("image.colourLevels", "win.imageColourLevels"), ("image.cast", "win.imageCast")],
-            [("image.batch", "win.imageBatch")],
-            [("image.sweep", "win.imageSweep"), ("image.colours", "win.imageColours"),
-             ("image.sample", "win.imageSample")],
-            [("image.toProject", "win.imageToProject")],
-            [("image.history", "win.imageHistory")],
-            [("image.export", "win.imageExport")]));
+            [("image.open", "win.image.open"), ("image.describe", "win.image.describe")],
+            [("image.fixScan", "win.image.fixScan"), ("image.straighten", "win.image.straighten"),
+             ("image.split", "win.image.split")],
+            [("image.cropContent", "win.image.cropContent"), ("image.resetCrop", "win.image.resetCrop"),
+             ("image.lock", "win.image.lock")],
+            [("image.draw", "win.image.draw"), ("image.card", "win.image.card")],
+            [("image.correct", "win.image.correct"), ("image.advise", "win.image.advise"),
+             ("image.levels", "win.image.levels"), ("image.histogram", "win.image.histogram"),
+             ("image.colourLevels", "win.image.colourLevels"), ("image.cast", "win.image.cast")],
+            [("image.batch", "win.image.batch")],
+            [("image.sweep", "win.image.sweep"), ("image.colours", "win.image.colours"),
+             ("image.sample", "win.image.sample")],
+            [("image.toProject", "win.image.toProject")],
+            [("image.history", "win.image.history")],
+            [("image.export", "win.image.export")]));
 
         bar.AppendSubmenu("_Help", Section(
-            [("help.context", "win.contextHelp"), ("help.keymap", "win.keymap")],
-            [("help.about", "win.about")]));
+            [("help.context", "win.help.context"), ("help.keymap", "win.help.keymap")],
+            [("help.about", "win.help.about")]));
 
         return bar;
     }
@@ -139,33 +138,33 @@ public static class Menus
     /// otherwise have to remember a letter for.
     /// </summary>
     public static Gio.Menu TrackContextMenu() => Section(
-        [("track.rename", "win.renameTrack"), ("track.type", "win.trackType")],
-        [("track.arm", "win.armTrack"), ("capture.device", "win.chooseDevice"),
-         ("capture.channel", "win.chooseChannel"),
-         ("capture.record", "win.record"), ("capture.viewfinder", "win.viewfinder"),
-         ("capture.monitor", "win.monitor")],
-        [("track.mute", "win.muteTrack"), ("track.solo", "win.soloTrack"),
-         ("track.lock", "win.lockTrack")],
-        [("track.add", "win.addTrack"), ("track.remove", "win.removeTrack")]);
+        [("track.rename", "win.track.rename"), ("track.type", "win.track.type")],
+        [("track.arm", "win.track.arm"), ("capture.device", "win.capture.device"),
+         ("capture.channel", "win.capture.channel"),
+         ("capture.record", "win.capture.record"), ("capture.viewfinder", "win.capture.viewfinder"),
+         ("capture.monitor", "win.capture.monitor")],
+        [("track.mute", "win.track.mute"), ("track.solo", "win.track.solo"),
+         ("track.lock", "win.track.lock")],
+        [("track.add", "win.track.add"), ("track.remove", "win.track.remove")]);
 
     /// <summary>The Applications key on a clip, title or image in the timeline.</summary>
     public static Gio.Menu ItemContextMenu() => Section(
-        [("edit.split", "win.split"), ("edit.heal", "win.heal")],
-        [("edit.rippleDelete", "win.rippleDelete"), ("edit.lift", "win.lift"),
-         ("edit.disable", "win.disable"), ("edit.mute", "win.mute")],
-        [("edit.trimHead", "win.trimHead"), ("edit.trimTail", "win.trimTail"),
-         ("edit.speed", "win.speed")],
-        [("edit.cut", "win.cut"), ("edit.copy", "win.copy"), ("edit.paste", "win.paste")],
-        [("transition.set", "win.setTransition"), ("edit.fade", "win.fade"),
-         ("edit.duration", "win.duration"), ("edit.kenBurns", "win.kenBurns"),
-         ("card.edit", "win.editCard"), ("edit.marker", "win.marker")],
-        [("review.describeFrame", "win.describeFrame"), ("review.quality", "win.quality")]);
+        [("edit.split", "win.edit.split"), ("edit.heal", "win.edit.heal")],
+        [("edit.rippleDelete", "win.edit.rippleDelete"), ("edit.lift", "win.edit.lift"),
+         ("edit.disable", "win.edit.disable"), ("edit.mute", "win.edit.mute")],
+        [("edit.trimHead", "win.edit.trimHead"), ("edit.trimTail", "win.edit.trimTail"),
+         ("edit.speed", "win.edit.speed")],
+        [("edit.cut", "win.edit.cut"), ("edit.copy", "win.edit.copy"), ("edit.paste", "win.edit.paste")],
+        [("transition.set", "win.transition.set"), ("edit.fade", "win.edit.fade"),
+         ("edit.duration", "win.edit.duration"), ("edit.kenBurns", "win.edit.kenBurns"),
+         ("card.edit", "win.card.edit"), ("edit.marker", "win.edit.marker")],
+        [("review.describeFrame", "win.review.describeFrame"), ("review.quality", "win.review.quality")]);
 
     /// <summary>The Applications key on a source in the media bin.</summary>
     public static Gio.Menu MediaContextMenu() => Section(
-        [("edit.insert", "win.insert"), ("edit.overwrite", "win.overwrite")],
-        [("file.importMedia", "win.import")],
-        [("review.quality", "win.quality")]);
+        [("edit.insert", "win.edit.insert"), ("edit.overwrite", "win.edit.overwrite")],
+        [("file.importMedia", "win.file.importMedia")],
+        [("review.quality", "win.review.quality")]);
 
     /// <summary>
     /// Each array is one visually separated group. Separators matter to a
@@ -185,7 +184,19 @@ public static class Menus
                 var command = CommandRegistry.ById(commandId);
                 if (command is null) continue;
 
-                section.Append(command.Title, action);
+                var item = Gio.MenuItem.New(command.Title, action);
+
+                // Shown, not installed. An application accelerator fires before
+                // any view sees the key, which is how F2 in the stream view
+                // started a master render instead of renaming a scene. Keys are
+                // dispatched by the window through the key map instead.
+                if (KeyMap.Default.GesturesFor(commandId) is [var gesture, ..]
+                    && ToGtkAccelerator(gesture) is { } accelerator)
+                {
+                    item.SetAttributeValue("accel", GLib.Variant.NewString(accelerator));
+                }
+
+                section.AppendItem(item);
             }
 
             menu.AppendSection(null, section);
@@ -194,77 +205,24 @@ public static class Menus
         return menu;
     }
 
-    /// <summary>
-    /// Registers the accelerators the menu advertises, translated from the
-    /// registry's notation into GTK's. A menu item that shows a key it does not
-    /// actually trigger is worse than showing none.
-    /// </summary>
-    public static void InstallAccelerators(Gtk_.Application application)
+    /// <summary>"Ctrl+Shift+S" becomes "&lt;Control&gt;&lt;Shift&gt;s", in GTK's accelerator syntax.</summary>
+    public static string? ToGtkAccelerator(KeyGesture gesture)
     {
-        foreach (var (commandId, action) in AcceleratedCommands)
-        {
-            var command = CommandRegistry.ById(commandId);
-            if (command is null) continue;
-
-            var accelerator = ToGtkAccelerator(command.DefaultBinding);
-            if (accelerator is null) continue;
-
-            application.SetAccelsForAction(action, [accelerator]);
-        }
-    }
-
-    private static readonly (string CommandId, string Action)[] AcceleratedCommands =
-    [
-        ("file.new", "win.new"),
-        ("file.open", "win.open"),
-        ("file.save", "win.save"),
-        ("file.saveAs", "win.saveAs"),
-        ("file.revert", "win.revert"),
-        ("file.importMedia", "win.import"),
-        ("file.exit", "win.quit"),
-        ("edit.undo", "win.undo"),
-        ("edit.copy", "win.copy"),
-        ("edit.cut", "win.cut"),
-        ("edit.paste", "win.paste"),
-        ("render.master", "win.export"),
-        ("palette.open", "win.palette"),
-        ("app.preferences", "win.preferences"),
-    ];
-
-    /// <summary>
-    /// "Ctrl+Shift+S" becomes "&lt;Control&gt;&lt;Shift&gt;s". Returns null for
-    /// bindings GTK cannot express as an accelerator, such as bare letters.
-    /// </summary>
-    public static string? ToGtkAccelerator(string binding)
-    {
-        var parts = binding.Split('+', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2) return null;
-
         var modifiers = string.Empty;
+        if (gesture.Modifiers.HasFlag(KeyModifiers.Ctrl)) modifiers += "<Control>";
+        if (gesture.Modifiers.HasFlag(KeyModifiers.Shift)) modifiers += "<Shift>";
+        if (gesture.Modifiers.HasFlag(KeyModifiers.Alt)) modifiers += "<Alt>";
 
-        for (var i = 0; i < parts.Length - 1; i++)
+        var key = gesture.Key switch
         {
-            modifiers += parts[i].ToLowerInvariant() switch
-            {
-                "ctrl" or "control" => "<Control>",
-                "shift" => "<Shift>",
-                "alt" => "<Alt>",
-                _ => string.Empty,
-            };
-        }
-
-        if (modifiers.Length == 0) return null;
-
-        var key = parts[^1] switch
-        {
-            "Comma" => "comma",
-            "Period" => "period",
-            "Minus" => "minus",
             "Equals" => "equal",
-            "Semicolon" => "semicolon",
-            "BracketLeft" => "bracketleft",
-            "BracketRight" => "bracketright",
-            var other when other.Length == 1 => other.ToLowerInvariant(),
+            "PageUp" => "Page_Up",
+            "PageDown" => "Page_Down",
+            "Applications" => "Menu",
+            "Space" or "Comma" or "Period" or "Semicolon" or "Apostrophe" or "Grave" or "Backslash"
+                or "Slash" or "Minus" or "BracketLeft" or "BracketRight" => gesture.Key.ToLowerInvariant(),
+            var numpad when numpad.StartsWith("Numpad", StringComparison.Ordinal) => $"KP_{numpad[^1]}",
+            var letter when letter.Length == 1 => letter.ToLowerInvariant(),
             var other => other,
         };
 

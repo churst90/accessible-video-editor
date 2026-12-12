@@ -25,24 +25,24 @@ public sealed partial class MainWindow
     /// </summary>
     private void RegisterReviewActions()
     {
-        Action("marker", () => Prompt("Marker label", string.Empty, "Add", label =>
+        Action("edit.marker", () => Prompt("Marker label", string.Empty, "Add", label =>
             Apply("marker", p => OverlayOperations.AddMarker(p, _cursor.ProgrammeTime, label))));
 
-        Action("removeMarker", () =>
+        Action("marker.remove", () =>
             Apply("remove marker", p => OverlayOperations.RemoveMarker(p, _cursor.ProgrammeTime)));
 
-        Action("markerList", ShowMarkers);
+        Action("marker.list", ShowMarkers);
 
-        Action("title", () => Prompt("Title text", string.Empty, "Add", text =>
+        Action("overlay.title", () => Prompt("Title text", string.Empty, "Add", text =>
             Apply("title", p => OverlayOperations.AddTitle(p, _cursor.ProgrammeTime, text))));
 
-        Action("graphic", () => ChooseSource(
+        Action("overlay.graphic", () => ChooseSource(
             "Graphic",
             SourceKind.Image,
             source => Apply("graphic", p =>
                 OverlayOperations.AddGraphic(p, _cursor.ProgrammeTime, source))));
 
-        Action("broll", () => ChooseSource(
+        Action("overlay.broll", () => ChooseSource(
             "B-roll",
             SourceKind.Video,
             source => Prompt("How long, in seconds", "4", "Add", length =>
@@ -57,11 +57,11 @@ public sealed partial class MainWindow
                     OverlayOperations.AddBroll(p, _cursor.ProgrammeTime, source, 0, seconds));
             })));
 
-        Action("issues", ShowIssues);
-        Action("describeEdit", () => Announce(ProjectReview.Describe(Project), urgent: true));
-        Action("find", FindInTranscript);
-        Action("palette", ShowPalette);
-        Action("reloadEdl", ReloadEdl);
+        Action("review.issues", ShowIssues);
+        Action("review.describeEdit", () => Announce(ProjectReview.Describe(Project), urgent: true));
+        Action("transcript.find", FindInTranscript);
+        Action("palette.open", ShowPalette);
+        Action("file.reloadEdl", ReloadEdl);
     }
 
     /// <summary>
@@ -202,8 +202,21 @@ public sealed partial class MainWindow
     /// Every command by name, filtered as you type. The registry already holds
     /// all of them with their keys, so this is a list over data that exists.
     /// </summary>
+    /// <summary>Long enough for Orca to speak the returning focus first. Tune by ear.</summary>
+    private const uint PaletteRunDelayMs = 200;
+
     private void ShowPalette()
     {
+        var returnTo = _window.GetFocus();
+
+        // The widget may be gone by the time the palette closes: a view that
+        // rebuilt its list while the palette was open. The view is not.
+        void ReturnFocus()
+        {
+            if (returnTo?.GetRoot() is not null && returnTo.GrabFocus()) return;
+            FocusPane(_workspace.Focused, silent: true);
+        }
+
         var dialog = Gtk_.Window.New();
         dialog.Title = "Commands";
         dialog.Modal = true;
@@ -250,6 +263,7 @@ public sealed partial class MainWindow
             {
                 case Gdk.Constants.KEY_Escape:
                     dialog.Close();
+                    ReturnFocus();
                     return true;
 
                 case Gdk.Constants.KEY_Down:
@@ -263,7 +277,24 @@ public sealed partial class MainWindow
 
                     var chosen = shown[index];
                     dialog.Close();
-                    Announce($"{chosen.Title}, {chosen.Keys}", urgent: true);
+                    ReturnFocus();
+
+                    // Run it once the screen reader has finished saying where
+                    // focus landed. Straight away, the command's own
+                    // announcement is cut off by the window coming back.
+                    GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, PaletteRunDelayMs, () =>
+                    {
+                        // Switched away meanwhile: running it unseen would be a surprise.
+                        if (!_window.IsActive)
+                        {
+                            Announce($"{chosen.Title} cancelled, the window lost focus", urgent: false);
+                            return false;
+                        }
+
+                        if (_commands.ContainsKey(chosen.Id)) Run(chosen.Id);
+                        else Announce($"{chosen.Title} is {chosen.Keys} in its view", urgent: true);
+                        return false;
+                    });
 
                     return true;
 
@@ -339,12 +370,12 @@ public sealed partial class MainWindow
     /// </summary>
     private void RegisterFileActions()
     {
-        Action("new", NewProject);
-        Action("open", OpenProject);
-        Action("save", () => _ = SaveProject(saveAs: false));
-        Action("saveAs", () => _ = SaveProject(saveAs: true));
-        Action("revert", RevertToSaved);
-        Action("recent", OpenRecent);
+        Action("file.new", NewProject);
+        Action("file.open", OpenProject);
+        Action("file.save", () => _ = SaveProject(saveAs: false));
+        Action("file.saveAs", () => _ = SaveProject(saveAs: true));
+        Action("file.revert", RevertToSaved);
+        Action("file.recent", OpenRecent);
     }
 
     private void NewProject() => WithUnsavedWork(() =>
@@ -608,19 +639,19 @@ public sealed partial class MainWindow
     /// </summary>
     private void RegisterTransitionActions()
     {
-        Action("setTransition", ChooseTransition);
-        Action("auditionTransition", AuditionTransition);
-        Action("transitionSound", ChooseTransitionSound);
-        Action("saveTransition", SaveCustomTransition);
+        Action("transition.set", ChooseTransition);
+        Action("transition.audition", AuditionTransition);
+        Action("transition.sound", ChooseTransitionSound);
+        Action("transition.save", SaveCustomTransition);
         Action("customTransition", ChooseCustomTransition);
 
-        Action("trackVolume", SetTrackVolume);
+        Action("track.volume", SetTrackVolume);
 
-        Action("speed", SetSpeed);
-        Action("insertHole", InsertHole);
-        Action("verbosity", CycleVerbosity);
+        Action("edit.speed", SetSpeed);
+        Action("edit.insertHole", InsertHole);
+        Action("speech.verbosity", CycleVerbosity);
 
-        Action("removeTrack", () =>
+        Action("track.remove", () =>
         {
             if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track) return;
 
@@ -701,9 +732,9 @@ public sealed partial class MainWindow
         menu.AppendSubmenu("Length", lengths);
 
         var extras = Gio.Menu.New();
-        extras.Append("Sound On This Transition", "win.transitionSound");
-        extras.Append("Audition It", "win.auditionTransition");
-        extras.Append("Save As My Own", "win.saveTransition");
+        extras.Append("Sound On This Transition", "win.transition.sound");
+        extras.Append("Audition It", "win.transition.audition");
+        extras.Append("Save As My Own", "win.transition.save");
         extras.Append("Use One Of Mine", "win.customTransition");
         menu.AppendSection(null, extras);
 

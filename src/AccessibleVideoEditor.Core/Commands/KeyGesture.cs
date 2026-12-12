@@ -31,6 +31,33 @@ public readonly record struct KeyGesture
 
     public string Key { get; }
 
+    /// <summary>
+    /// What a text field would use for typing or editing: anything without
+    /// Control (Alt and an arrow moves by paragraph in some fields, and Alt
+    /// with a letter is a mnemonic), and the Control chords every text field
+    /// has. A window
+    /// that dispatches commands must leave these alone while a field has
+    /// focus, or typing in the chat box runs the editor.
+    /// </summary>
+    public bool BelongsToText
+    {
+        get
+        {
+            if (Key.Length is 2 or 3 && Key[0] == 'F' && char.IsAsciiDigit(Key[1])) return false;
+            if (!Modifiers.HasFlag(KeyModifiers.Ctrl)) return true;
+            if (Modifiers.HasFlag(KeyModifiers.Alt)) return false;
+
+            // Control and Shift and U starts typing a character by its code.
+            if (Modifiers.HasFlag(KeyModifiers.Shift) && Key == "U") return true;
+
+            return Key is "A" or "C" or "V" or "X" or "Z" or "Y"
+                or "Left" or "Right" or "Up" or "Down" or "Home" or "End"
+                or "BackSpace" or "Delete" or "Insert"
+                // Control and full stop or semicolon open the emoji chooser.
+                or "Period" or "Semicolon";
+        }
+    }
+
     public override string ToString()
     {
         var prefix = "";

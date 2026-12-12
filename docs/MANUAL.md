@@ -14,7 +14,7 @@ Build and run: see [README.md](README.md).
 4. `Ctrl+1` timeline: move, split, delete, add transitions.
 5. `F2` renders the master.
 
-Commands in the menu bar and the command palette (`Ctrl+Shift+P`) always work, including ones with no direct key yet (see "Menu-only commands").
+Every command is in the menu bar and the command palette (`Ctrl+Shift+P`, except in the Stream view, where that key announces to chat). Choosing one in the palette runs it once focus is back where you were. A few keys are not wired yet; see "Keys that do not work yet".
 
 ## Concepts
 
@@ -104,7 +104,7 @@ Zoom and step size are one control. Ladder, coarse to fine: marker, boundary, se
 | `O` or `]` | Mark out |
 | `Ctrl+A` | Select the segment under the cursor |
 | `Ctrl+Shift+A` | Select everything on this track |
-| `Ctrl+Shift+;` | Speak the selection |
+| `Ctrl+Shift+Semicolon` | Speak the selection; with nothing selected, describe the card under the cursor |
 | `Escape` | Clear the selection |
 
 A marked range wins over the segment under the cursor. With neither, a verb says "nothing under the cursor".
@@ -155,7 +155,7 @@ Delete is ripple here and lift on `Shift+Delete`; Premiere has them the other wa
 | `Ctrl+Space` | Audition 1.5 seconds either side of the cursor |
 | `T` / `Shift+T` | Next / previous take of this segment |
 
-Playback is audio only, through mpv's `edl://` of the decision list: nothing is encoded, so an edit is audible at once. Segments announce themselves at boundary crossings: sentence text, transitions, "b-roll", cards. The cursor follows playback and playback stops at the end. Cards, holes and pauses have nothing to preview and are skipped with a spoken note. Missing media is reported ("cannot play: take1.mkv not found on disk"). Verbosity (cycle from the menu; see Menu-only commands) is off, boundaries only (default) or everything.
+Playback is audio only, through mpv's `edl://` of the decision list: nothing is encoded, so an edit is audible at once. Segments announce themselves at boundary crossings: sentence text, transitions, "b-roll", cards. The cursor follows playback and playback stops at the end. Cards, holes and pauses have nothing to preview and are skipped with a spoken note. Missing media is reported ("cannot play: take1.mkv not found on disk"). Verbosity (`Ctrl+Alt+V` cycles it) is off, boundaries only (default) or everything.
 
 ### Transitions
 
@@ -163,7 +163,7 @@ A transition belongs to the boundary entering a segment on the Programme track a
 
 ### Stills
 
-An image has no length of its own: four seconds by default. `Ctrl+Shift+U` sets the duration and `Ctrl+Shift+B` cycles movement (zoom in, zoom out, pan left, pan right, off); both are menu-only. A still does not move unless asked.
+An image has no length of its own: four seconds by default. `Ctrl+Shift+U` sets the duration and `Ctrl+Shift+B` cycles movement (zoom in, zoom out, pan left, pan right, off). A still does not move unless asked.
 
 ## Tracks (Ctrl+2)
 
@@ -233,7 +233,7 @@ Areas, in order: scenes, sources, preview, then one chat area per platform. Chat
 | `1` to `9` | Cut to that scene |
 | `N` | New scene |
 | `Shift+N` | Starter setup: face cam and screen share |
-| `F2` | Rename scene. Broken: the window takes `F2` first and starts a master render. Use the menu |
+| `F2` | Rename scene (renders the master in every other view) |
 | `A` | Add a source: camera, screen, microphone, image, video, looping music |
 | `V` | Show or hide a source |
 | `M` | Mute a source |
@@ -249,7 +249,7 @@ Areas, in order: scenes, sources, preview, then one chat area per platform. Chat
 | `T` | Time out this person (ten minutes) |
 | `B` | Ban this person (asks first, No focused) |
 | `Shift+P` | Pin this message |
-| `Ctrl+Shift+P` | Announce in chat (Twitch only). Likely opens the palette instead; use the menu |
+| `Ctrl+Shift+P` | Announce in chat (Twitch only). The palette is in the menu bar here |
 | `Space` / `Shift+Space` | Play / stop the playlist |
 | `Shift+Right` / `Shift+Left` | Next / previous track |
 | `Shift+S` | Shuffle |
@@ -387,7 +387,7 @@ A reading must fall 2 dB clear before a lower zone is announced again. Switching
 | `Ctrl+B` | Add b-roll, chosen from the media bin |
 | `Ctrl+E` | Edit the card under the cursor |
 
-(`Ctrl+Shift+L` is go-live in the Stream view.) B-roll covers picture and leaves programme sound alone. Full-screen cards (`Ctrl+Shift+T`) and inserting a card, hole or pause (`Ctrl+Shift+N`) are menu-only. Templates: title card, section break, quote, lower third, end screen.
+(`Ctrl+Shift+L` is go-live in the Stream view.) B-roll covers picture and leaves programme sound alone. Full-screen cards (`Ctrl+Shift+T`) and inserting a card, hole or pause (`Ctrl+Shift+N`) work from any view. Templates: title card, section break, quote, lower third, end screen.
 
 Card editor keys (a separate window):
 
@@ -443,7 +443,7 @@ Every few minutes (default 3; set in Preferences, 0 is off) a project that has a
 - `Ctrl+Shift+R` reverts to the last explicit save, after asking.
 - Opening a project after a crash offers the recovery and says how much newer it is. Choosing no opens the saved project and leaves the recovery alone. Recovered work opens unsaved.
 - Every explicit save deletes the recovery file. A failing autosave says so once.
-- `Ctrl+Shift+O` (recent projects) and `Ctrl+Shift+I` (reload `edit.md`) are menu-only.
+- `Ctrl+Shift+O` recent projects; `Ctrl+Shift+I` reloads `edit.md`.
 
 ## Marking, finding and reviewing
 
@@ -468,7 +468,7 @@ Read me the edit gives length, segment count and kinds, what is muted, hidden or
     work/                   transcripts, segment cache
     out/                    master and captions.srt
 
-`edit.md` is written on every save. Reading it back (menu-only `Ctrl+Shift+I`, or the CLI `import`) keeps element ids, so hand-editing it in a text editor or having Claude edit it works.
+`edit.md` is written on every save. Reading it back (`Ctrl+Shift+I`, or the CLI `import`) keeps element ids, so hand-editing it in a text editor or having Claude edit it works.
 
     dotnet run --project src/AccessibleVideoEditor.Cli -- <command> <dir>
 
@@ -482,31 +482,17 @@ Read me the edit gives length, segment count and kinds, what is muted, hidden or
 | `devices` | List cameras and microphones |
 | `keys` | Print the whole keymap |
 
-## Menu-only commands
+## Keys that do not work yet
 
-Registered with a binding but with no key handler found. Use the menu bar or palette.
+The registry lists these, and no key handler runs them. Use the menu bar or the palette where the command exists.
 
-| Binding | Action |
-|---|---|
-| `Ctrl+Shift+Z` or `Ctrl+Y` | Redo |
-| `Ctrl+Shift+O` | Recent projects |
-| `Ctrl+Shift+I` | Reload edit.md |
-| `Ctrl+Alt+V` | Cycle verbosity |
-| `Ctrl+R` | Set speed |
-| `Ctrl+H` | Insert a hole |
-| `Ctrl+Shift+M` | Mute or unmute segment |
-| `Ctrl+Shift+C` | Toggle caption (works in the Transcript only) |
-| `Ctrl+Shift+Y` | Change this track's type |
-| `Ctrl+Shift+U` | Set how long a still stays on screen |
-| `Ctrl+Shift+B` | Cycle movement on a still |
-| `Ctrl+Shift+N` | Insert a card, hole or pause |
-| `Ctrl+Shift+T` | Add a full-screen card |
-| `Ctrl+Up` / `Ctrl+Down` | Zoom (use `-` and `=`) |
-| `Shift+Space` | Loop the selection |
-| `Shift+F3` | Find previous (acts as `F3`) |
-| `Insert` | Add a track (use `Ctrl+T`) |
-| `Alt+Arrows` | Nudge placement |
-| `Numpad1` to `Numpad9` | Place at cell (card editor only) |
+| Key | Command | What happens instead |
+|---|---|---|
+| `Shift+Space` | Loop the selection | Plays, as `Space` does (in the Stream view it stops the music, as intended) |
+| `Shift+F3` | Find previous | Finds the next match, as `F3` does |
+| `Alt+Arrows` | Nudge placement | Nothing; the card editor places by cell only |
+| `Numpad1` to `Numpad9` | Place at cell | Works in the card editor only |
+| `Ctrl+Shift+C` | Toggle caption | Works in the Transcript only |
 
 Held for unbuilt features and not usable: workflows (`Ctrl+Alt+K`), nudge a segment (`Alt+Left` / `Alt+Right`), move to another track (`Alt+Up` / `Alt+Down` in the Timeline).
 

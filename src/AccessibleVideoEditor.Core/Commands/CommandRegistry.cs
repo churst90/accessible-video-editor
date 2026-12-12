@@ -175,7 +175,8 @@ public static class CommandRegistry
         new("select.out", "Mark out", "O", CommandGroup.Selection, KeyOrigin.UniversalNle,
             Alternate: "BracketRight"),
         new("select.clear", "Clear selection", "Escape", CommandGroup.Selection, KeyOrigin.Universal),
-        new("select.speak", "Speak the selection", "Ctrl+Shift+Semicolon", CommandGroup.Selection, KeyOrigin.Invented),
+        new("select.speak", "Speak the selection", "Ctrl+Shift+Semicolon", CommandGroup.Selection, KeyOrigin.Invented,
+            "With nothing selected, describes the card under the cursor instead."),
         new("select.segment", "Select the segment under the cursor", "Ctrl+A", CommandGroup.Selection, KeyOrigin.Universal),
         new("select.track", "Select everything on this track", "Ctrl+Shift+A", CommandGroup.Selection, KeyOrigin.Invented),
 

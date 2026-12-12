@@ -61,7 +61,7 @@ public sealed partial class MainWindow
 
         foreach (var preset in ColourEdits.Presets)
         {
-            menu.AppendItem(Gio.MenuItem.New(TitleCase(preset), $"win.imageCorrect::{preset}"));
+            menu.AppendItem(Gio.MenuItem.New(TitleCase(preset), $"win.image.correct::{preset}"));
         }
 
         PopUp(menu, "colour menu. Shift+V measures the picture and suggests one");
@@ -78,7 +78,7 @@ public sealed partial class MainWindow
 
         foreach (var preset in LevelEdits.Presets)
         {
-            menu.AppendItem(Gio.MenuItem.New(TitleCase(preset), $"win.imageLevel::{preset}"));
+            menu.AppendItem(Gio.MenuItem.New(TitleCase(preset), $"win.image.levels::{preset}"));
         }
 
         PopUp(menu, "levels menu. Apostrophe reads the histogram");

@@ -20,7 +20,7 @@ namespace AccessibleVideoEditor.Core.Tests;
 /// </summary>
 public partial class WiringTests
 {
-    [GeneratedRegex(@"win\.([A-Za-z0-9_]+)")]
+    [GeneratedRegex(@"win\.([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*)")]
     private static partial Regex MenuAction();
 
     [GeneratedRegex(@"(?:Parameterised)?Action\(""([A-Za-z0-9_.]+)""")]
@@ -31,6 +31,9 @@ public partial class WiringTests
 
     [GeneratedRegex(@"\(""([a-z]+\.[A-Za-z0-9_]+)"",\s*""win\.")]
     private static partial Regex MenuCommandId();
+
+    [GeneratedRegex(@"\(""([a-z]+\.[A-Za-z0-9_]+)"",\s*""win\.([A-Za-z0-9_.]+)""\)")]
+    private static partial Regex MenuPair();
 
     private static string GtkDirectory([CallerFilePath] string thisFile = "") =>
         Path.Combine(
@@ -90,6 +93,36 @@ public partial class WiringTests
         var unknown = Matches(MenuCommandId(), GtkSource()).Except(ids).Order();
 
         Assert.Empty(unknown);
+    }
+
+    [Fact]
+    public void Each_handler_is_registered_once()
+    {
+        // GTK keeps the last of two actions with one name. The first is dead
+        // code that reads as live, and twice it was the one a fix went into.
+        var twice = HandlerName().Matches(GtkSource())
+            .GroupBy(m => m.Groups[1].Value)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .Order();
+
+        Assert.Empty(twice);
+    }
+
+    [Fact]
+    public void A_menu_item_runs_the_command_it_is_labelled_with()
+    {
+        // The action is named after the registry id, so the key map, the
+        // palette and the menu all reach the same handler by the same name.
+        var pairs = MenuPair().Matches(GtkSource()).ToList();
+        Assert.True(pairs.Count > 100, $"only found {pairs.Count} menu items");
+
+        var mismatched = pairs
+            .Where(m => m.Groups[1].Value != m.Groups[2].Value)
+            .Select(m => $"{m.Groups[1].Value} runs win.{m.Groups[2].Value}")
+            .Order();
+
+        Assert.Empty(mismatched);
     }
 
     [Fact]

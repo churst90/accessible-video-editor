@@ -179,4 +179,31 @@ public class KeyMapTests
         Assert.Equal(["F2", "Ctrl+M"], KeyMap.Default.GesturesFor("render.master").Select(g => g.ToString()));
         Assert.Empty(KeyMap.Default.GesturesFor("no.such.command"));
     }
+
+    [Theory]
+    [InlineData("A", true)]
+    [InlineData("Shift+A", true)]
+    [InlineData("Space", true)]
+    [InlineData("Shift+Space", true)]
+    [InlineData("Return", true)]
+    [InlineData("Ctrl+C", true)]
+    [InlineData("Ctrl+Shift+Z", true)]
+    [InlineData("Ctrl+Left", true)]
+    [InlineData("Ctrl+Semicolon", true)]
+    [InlineData("F2", false)]
+    [InlineData("Shift+F3", false)]
+    [InlineData("Ctrl+S", false)]
+    [InlineData("Ctrl+Shift+P", false)]
+    [InlineData("Ctrl+Up", true)]
+    [InlineData("Alt+BracketLeft", true)]
+    [InlineData("Alt+Up", true)]
+    [InlineData("Ctrl+Alt+V", false)]
+    [InlineData("Ctrl+Shift+U", true)]
+    [InlineData("Ctrl+U", false)]
+    [InlineData("PageDown", true)]
+    [InlineData("Ctrl+Comma", false)]
+    public void Keys_a_text_field_owns_are_recognised(string key, bool owned)
+    {
+        Assert.Equal(owned, G(key).BelongsToText);
+    }
 }

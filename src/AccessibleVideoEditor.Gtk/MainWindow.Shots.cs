@@ -30,10 +30,10 @@ public sealed partial class MainWindow
 
     private void RegisterShotActions()
     {
-        Action("describeShots", () => _ = DescribeShotsAsync());
-        Action("nextShot", () => JumpShot(forward: true));
-        Action("previousShot", () => JumpShot(forward: false));
-        Action("shotDetail", SpeakShotDetail);
+        Action("review.describeShots", () => _ = DescribeShotsAsync());
+        Action("cursor.nextShot", () => JumpShot(forward: true));
+        Action("cursor.previousShot", () => JumpShot(forward: false));
+        Action("review.shotDetail", SpeakShotDetail);
     }
 
     /// <summary>

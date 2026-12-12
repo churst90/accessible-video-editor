@@ -123,7 +123,6 @@ public sealed partial class MainWindow
         var root = Gtk_.Box.New(Gtk_.Orientation.Vertical, 8);
 
         RegisterActions();
-        Menus.InstallAccelerators(application);
         root.Append(Gtk_.PopoverMenuBar.NewFromModel(Menus.BuildMenuBar()));
 
         var body = Gtk_.Box.New(Gtk_.Orientation.Vertical, 8);
@@ -170,6 +169,12 @@ public sealed partial class MainWindow
         paneKeys.SetPropagationPhase(Gtk_.PropagationPhase.Capture);
         paneKeys.OnKeyPressed += OnWindowKeyPressed;
         _window.AddController(paneKeys);
+
+        // Bubble phase: runs after the focused widget and its view have had
+        // the key, so a text field or a view's own binding always comes first.
+        var unhandledKeys = Gtk_.EventControllerKey.New();
+        unhandledKeys.OnKeyPressed += OnUnhandledKey;
+        _window.AddController(unhandledKeys);
 
         // Closing the window has to take the stream and the chat connection
         // with it. An encoder left running after the application is gone is
@@ -1116,7 +1121,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Ctrl+shift+semicolon: the full contents of the card under the cursor -
+    /// Ctrl+Shift+Semicolon with nothing selected: the full contents of the card under the cursor -
     /// background, layout, and every layer with where it lands. A card is the
     /// one segment whose contents are otherwise entirely invisible.
     /// </summary>

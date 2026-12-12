@@ -21,29 +21,29 @@ public sealed partial class MainWindow
     {
         // ---- subclips -----------------------------------------------------
 
-        Action("subclipCreate", MakeSubclip);
-        Action("subclipList", ShowSubclips);
+        Action("subclip.create", MakeSubclip);
+        Action("subclip.list", ShowSubclips);
 
         // ---- groups -------------------------------------------------------
 
-        Action("group", MakeGroup);
-        Action("groupList", ShowGroups);
+        Action("edit.group", MakeGroup);
+        Action("group.list", ShowGroups);
 
         // ---- angles -------------------------------------------------------
 
-        Action("multicamCreate", MakeMulticam);
-        Action("multicamSync", SyncMulticam);
-        Action("multicamSwitch", ChooseAngle);
+        Action("multicam.create", MakeMulticam);
+        Action("multicam.sync", SyncMulticam);
+        Action("multicam.switch", ChooseAngle);
 
         // ---- sound --------------------------------------------------------
 
-        Action("audioEffects", EditEffects);
-        Action("audioAdvise", AdviseOnSound);
-        Action("audioAutomation", EditAutomation);
+        Action("audio.effects", EditEffects);
+        Action("audio.advise", AdviseOnSound);
+        Action("edit.automation", EditAutomation);
 
         // ---- output -------------------------------------------------------
 
-        Action("renderPresets", ChooseExportPreset);
+        Action("render.presets", ChooseExportPreset);
     }
 
     // ---- subclips ---------------------------------------------------------

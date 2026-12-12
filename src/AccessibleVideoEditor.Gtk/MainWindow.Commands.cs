@@ -30,18 +30,16 @@ public sealed partial class MainWindow
 {
     private void RegisterActions()
     {
-        Action("split", () => Apply("split", p => EditOperations.SplitAt(p, _cursor.ProgrammeTime)));
-        Action("heal", () => Apply("heal", p => EditOperations.Heal(p, _cursor.ProgrammeTime)));
-        Action("rippleDelete", DeleteTarget);
-        Action("lift", () => Apply("lift", p => EditOperations.Lift(p, Selection())));
-        Action("disable", () => Apply("disable", p => EditOperations.ToggleDisable(p, _cursor.ProgrammeTime)));
-        Action("mute", () => Apply("mute", p => EditOperations.ToggleMute(p, _cursor.ProgrammeTime)));
-        Action("trimHead", () => Apply("trim head", p => EditOperations.TrimHead(p, _cursor.ProgrammeTime)));
-        Action("trimTail", () => Apply("trim tail", p => EditOperations.TrimTail(p, _cursor.ProgrammeTime)));
+        Action("edit.heal", () => Apply("heal", p => EditOperations.Heal(p, _cursor.ProgrammeTime)));
+        Action("edit.rippleDelete", DeleteTarget);
+        Action("edit.disable", () => Apply("disable", p => EditOperations.ToggleDisable(p, _cursor.ProgrammeTime)));
+        Action("edit.mute", () => Apply("mute", p => EditOperations.ToggleMute(p, _cursor.ProgrammeTime)));
+        Action("edit.trimHead", () => Apply("trim head", p => EditOperations.TrimHead(p, _cursor.ProgrammeTime)));
+        Action("edit.trimTail", () => Apply("trim tail", p => EditOperations.TrimTail(p, _cursor.ProgrammeTime)));
         // Undo acts on whatever you are editing. One key, and it always means
         // "take back the last thing I did here" rather than "take back the last
         // thing I did to the video, wherever I happen to be standing".
-        Action("undo", () =>
+        Action("edit.undo", () =>
         {
             if (_workspace.Focused == Pane.Images)
             {
@@ -53,7 +51,7 @@ public sealed partial class MainWindow
             Refresh();
         });
 
-        Action("redo", () =>
+        Action("edit.redo", () =>
         {
             if (_workspace.Focused == Pane.Images)
             {
@@ -65,39 +63,39 @@ public sealed partial class MainWindow
             Refresh();
         });
 
-        Action("renameTrack", RenameTrack);
-        Action("addTrack", AddTrack);
-        Action("armTrack", ToggleArm);
-        Action("chooseDevice", ChooseDevice);
-        Action("trackType", ChangeTrackType);
-        Action("chooseOutput", ChooseOutput);
-        Action("chooseChannel", ChooseChannel);
-        Action("monitor", ToggleMonitoring);
-        Action("editCard", EditCard);
-        Action("duration", SetDuration);
-        Action("kenBurns", () => Apply("movement",
+        Action("track.rename", RenameTrack);
+        Action("track.add", AddTrack);
+        Action("track.arm", ToggleArm);
+        Action("capture.device", ChooseDevice);
+        Action("track.type", ChangeTrackType);
+        Action("capture.output", ChooseOutput);
+        Action("capture.channel", ChooseChannel);
+        Action("capture.monitor", ToggleMonitoring);
+        Action("card.edit", EditCard);
+        Action("edit.duration", SetDuration);
+        Action("edit.kenBurns", () => Apply("movement",
             p => EditOperations.CycleKenBurns(p, _cursor.ProgrammeTime)));
-        Action("describeFrame", DescribeFrame);
-        Action("import", ImportMedia);
-        Action("insert", () => AssembleFromBin(overwrite: false));
-        Action("overwrite", () => AssembleFromBin(overwrite: true));
-        Action("detachAudio", DetachAudio);
-        Action("removeFillers", () => Apply("remove fillers", p => TranscriptCleanup.RemoveFillers(p)));
-        Action("removeSilences", () => Apply("remove silences", p => TranscriptCleanup.RemoveSilences(p)));
-        Action("pace", () => Announce(
+        Action("review.describeFrame", DescribeFrame);
+        Action("file.importMedia", ImportMedia);
+        Action("edit.insert", () => AssembleFromBin(overwrite: false));
+        Action("edit.overwrite", () => AssembleFromBin(overwrite: true));
+        Action("edit.detachAudio", DetachAudio);
+        Action("cleanup.fillers", () => Apply("remove fillers", p => TranscriptCleanup.RemoveFillers(p)));
+        Action("cleanup.silences", () => Apply("remove silences", p => TranscriptCleanup.RemoveSilences(p)));
+        Action("review.pace", () => Announce(
             TranscriptCleanup.PaceReport(Project, _session.Map), urgent: true));
-        Action("quality", () => AnalyseQuality(wholeProject: false));
-        Action("qualityAll", () => AnalyseQuality(wholeProject: true));
-        Action("export", () => Render(RenderQuality.Master));
-        Action("renderDraft", () => Render(RenderQuality.Draft));
-        Action("fade", EditFades);
-        Action("insertSegment", InsertSegment);
-        Action("record", ToggleRecording);
+        Action("review.quality", () => AnalyseQuality(wholeProject: false));
+        Action("review.qualityAll", () => AnalyseQuality(wholeProject: true));
+        Action("render.master", () => Render(RenderQuality.Master));
+        Action("render.draft", () => Render(RenderQuality.Draft));
+        Action("edit.fade", EditFades);
+        Action("insert.segment", InsertSegment);
+        Action("capture.record", ToggleRecording);
 
         // Menu items must reach the same implementations the keys do. These
         // existed as key handlers only, so choosing them from a menu silently
         // did nothing at all.
-        Action("copy", () =>
+        Action("edit.copy", () =>
         {
             if (_cursor.Selection is not { IsEmpty: false } selection)
             {
@@ -109,61 +107,61 @@ public sealed partial class MainWindow
                 .Announce(), urgent: true);
         });
 
-        Action("cut", () => Apply("cut", _ => _clipboard.Cut(
+        Action("edit.cut", () => Apply("cut", _ => _clipboard.Cut(
             Project, _session.Map, _cursor.FocusedTrack!.Value, Selection())));
 
-        Action("paste", () => Apply("paste", p => _clipboard.Paste(
+        Action("edit.paste", () => Apply("paste", p => _clipboard.Paste(
             p, _cursor.FocusedTrack!.Value, _cursor.ProgrammeTime)));
 
-        Action("splitAll", SplitEveryTrack);
-        Action("split", SplitFocusedTrack);
-        Action("lift", LiftTarget);
-        Action("card", () => InsertCardAtCursor());
-        Action("selectClear", () =>
+        Action("edit.splitAll", SplitEveryTrack);
+        Action("edit.split", SplitFocusedTrack);
+        Action("edit.lift", LiftTarget);
+        Action("overlay.card", () => InsertCardAtCursor());
+        Action("select.clear", () =>
         {
             _cursor.ClearSelection();
             Announce("selection cleared", urgent: true);
         });
-        Action("selectSegment", () => Select(Selections.Segment(Project, _session.Map, _cursor)));
-        Action("selectTrack", () => Select(Selections.Track(Project, _session.Map, _cursor)));
+        Action("select.segment", () => Select(Selections.Segment(Project, _session.Map, _cursor)));
+        Action("select.track", () => Select(Selections.Track(Project, _session.Map, _cursor)));
 
         // Modes rather than edits, so they change the settings directly and
         // stay off the undo stack - see EditModes.
-        Action("snap", () =>
+        Action("edit.snap", () =>
         {
             Announce(EditModes.ToggleSnap(Project.Settings), urgent: true);
             _dirty = true;
         });
 
-        Action("rippleMode", () =>
+        Action("edit.rippleMode", () =>
         {
             Announce(EditModes.CycleRipple(Project.Settings), urgent: true);
             _dirty = true;
         });
-        Action("viewfinder", EnterViewfinder);
-        Action("describeShot", DescribeShot);
-        Action("muteTrack", () => ToggleTrack(t => t.Muted = !t.Muted));
-        Action("soloTrack", () => ToggleTrack(t => t.Soloed = !t.Soloed));
-        Action("lockTrack", () => ToggleTrack(t => t.Locked = !t.Locked));
+        Action("capture.viewfinder", EnterViewfinder);
+        Action("capture.describeShot", DescribeShot);
+        Action("track.mute", () => ToggleTrack(t => t.Muted = !t.Muted));
+        Action("track.solo", () => ToggleTrack(t => t.Soloed = !t.Soloed));
+        Action("track.lock", () => ToggleTrack(t => t.Locked = !t.Locked));
 
-        Action("play", TogglePlay);
-        Action("audition", Audition);
+        Action("play.toggle", TogglePlay);
+        Action("play.audition", Audition);
 
-        Action("nextPane", () => FocusPane(_workspace.Next()));
-        Action("previousPane", () => FocusPane(_workspace.Previous()));
-        Action("whereAmI", () => Announce(WhereAmI(), true));
-        Action("zoomOut", () => Step(coarser: true));
-        Action("zoomIn", () => Step(coarser: false));
-        Action("previousSegment", () => JumpItem(forward: false));
-        Action("nextSegment", () => JumpItem(forward: true));
-        Action("segmentStart", () => JumpEdge(forward: false));
-        Action("segmentEnd", () => JumpEdge(forward: true));
-        Action("contextHelp", SpeakContextHelp);
-        Action("about", ShowAbout);
-        Action("keymap", ReadKeymap);
-        Action("quit", () => _window.Close());
+        Action("view.next", () => FocusPane(_workspace.Next()));
+        Action("view.previous", () => FocusPane(_workspace.Previous()));
+        Action("cursor.where", () => Announce(WhereAmI(), true));
+        Action("granularity.coarser", () => Step(coarser: true));
+        Action("granularity.finer", () => Step(coarser: false));
+        Action("cursor.previousSegment", () => JumpItem(forward: false));
+        Action("cursor.nextSegment", () => JumpItem(forward: true));
+        Action("cursor.segmentStart", () => JumpEdge(forward: false));
+        Action("cursor.segmentEnd", () => JumpEdge(forward: true));
+        Action("help.context", SpeakContextHelp);
+        Action("help.about", ShowAbout);
+        Action("help.keymap", ReadKeymap);
+        Action("file.exit", () => _window.Close());
 
-        Action("preferences", ShowPreferences);
+        Action("app.preferences", ShowPreferences);
 
         RegisterStreamActions();
         RegisterImageActions();
@@ -181,40 +179,40 @@ public sealed partial class MainWindow
     /// </summary>
     private void RegisterStreamActions()
     {
-        Action("streamStarter", () => _stream.UseStarterSetup());
-        Action("streamScene", () => Prompt("New scene", string.Empty, "Add", n => _stream.AddScene(n)));
-        Action("streamPreflight", () => _stream.Preflight());
-        Action("streamLive", () => _stream.ToggleLive());
-        Action("streamConnectTwitch", () =>
+        Action("stream.starter", () => _stream.UseStarterSetup());
+        Action("stream.newScene", () => Prompt("New scene", string.Empty, "Add", n => _stream.AddScene(n)));
+        Action("stream.preflight", () => _stream.Preflight());
+        Action("stream.golive", () => _stream.ToggleLive());
+        Action("stream.connectChat", () =>
             Prompt("Twitch channel", string.Empty, "Connect", c => _stream.ConnectTwitch(c)));
 
-        Action("streamConnectYouTube", () =>
+        Action("stream.youtube", () =>
             Prompt("YouTube live video id", _settings.Streaming.YouTubeVideoId, "Connect",
                 id => _stream.ConnectYouTube(id)));
 
-        Action("streamConnectFacebook", () =>
+        Action("stream.facebook", () =>
             Prompt("Facebook live video id", _settings.Streaming.FacebookLiveVideoId, "Connect",
                 id => _stream.ConnectFacebook(id)));
 
-        Action("streamCapabilities", () => _stream.DescribeCapabilities());
-        Action("streamHealth", () => _stream.ReportHealth());
-        Action("streamMeter", () => _stream.ToggleMonitoring());
-        Action("streamSecrets", () => _stream.DescribeSecrets());
+        Action("stream.capabilities", () => _stream.DescribeCapabilities());
+        Action("stream.health", () => _stream.ReportHealth());
+        Action("stream.meter", () => _stream.ToggleMonitoring());
+        Action("stream.secrets", () => _stream.DescribeSecrets());
 
-        Action("streamMusic", () => _stream.PlayMusic());
-        Action("streamMusicNext", () => _stream.NextTrack());
-        Action("streamMusicPrevious", () => _stream.PreviousTrack());
-        Action("streamMusicStop", () => _stream.StopMusic());
-        Action("streamMusicShuffle", () => _stream.ShuffleMusic());
-        Action("streamAddMusic", () =>
+        Action("stream.music", () => _stream.PlayMusic());
+        Action("stream.musicNext", () => _stream.NextTrack());
+        Action("stream.musicPrevious", () => _stream.PreviousTrack());
+        Action("stream.musicStop", () => _stream.StopMusic());
+        Action("stream.musicShuffle", () => _stream.ShuffleMusic());
+        Action("stream.addMusic", () =>
             Prompt("Music file", string.Empty, "Add", path => _stream.AddMusic(path)));
 
-        Action("streamDelete", () => _stream.Moderate(ChatAction.Delete));
-        Action("streamTimeout", () => _stream.Moderate(ChatAction.Timeout, 600));
-        Action("streamBan", () => ConfirmThen(
+        Action("stream.deleteMessage", () => _stream.Moderate(ChatAction.Delete));
+        Action("stream.timeout", () => _stream.Moderate(ChatAction.Timeout, 600));
+        Action("stream.ban", () => ConfirmThen(
             "Ban this person from your chat?",
             () => _stream.Moderate(ChatAction.Ban)));
-        Action("streamAnnounce", () => _stream.Moderate(ChatAction.Announce));
+        Action("stream.announce", () => _stream.Moderate(ChatAction.Announce));
 
         Action("twitchToken", () =>
             Prompt("Twitch token", string.Empty, "Save", t => _stream.SetSecret("twitch.token", t)));
@@ -234,7 +232,7 @@ public sealed partial class MainWindow
         Action("addVideo", () => AddFileSource("Video", StreamSourceKind.Video, loop: false));
         Action("addMusic", () => AddFileSource("Music", StreamSourceKind.Music, loop: true));
 
-        Action("keyTwitch", () => AskForKey(StreamPlatform.Twitch));
+        Action("stream.key", () => AskForKey(StreamPlatform.Twitch));
         Action("keyYouTube", () => AskForKey(StreamPlatform.YouTube));
         Action("keyFacebook", () => AskForKey(StreamPlatform.Facebook));
     }
@@ -245,32 +243,32 @@ public sealed partial class MainWindow
     /// </summary>
     private void RegisterImageActions()
     {
-        Action("imageOpen", () => Prompt("Open a picture", string.Empty, "Open", p => _images.Open(p)));
-        Action("imageDescribe", () => _images.Describe());
-        Action("imageFixScan", () => _images.Apply("fixing the scan", ImageEdits.FixScan));
-        Action("imageStraighten", () => _images.Apply("straightening", ImageEdits.Straighten));
-        Action("imageCropContent", () => _images.Apply("cropping to the picture", ImageEdits.CropToContent));
-        Action("imageResetCrop", () => _images.Apply("resetting the crop", ImageEdits.ResetCrop));
-        Action("imageAspectLock", () => _images.Apply("the shape lock", ImageEdits.ToggleAspectLock));
-        Action("imageColours", () => _images.DescribeColours());
-        Action("imageSample", SampleAPoint);
-        Action("imageHistory", () => _images.DescribeHistory());
-        Action("imageSweep", () => _images.ToggleSweep());
-        Action("imageAdvise", () => _images.AdviseColour());
-        Action("imageCard", EditImageCard);
-        Action("imageToProject", SendImageToProject);
+        Action("image.open", () => Prompt("Open a picture", string.Empty, "Open", p => _images.Open(p)));
+        Action("image.describe", () => _images.Describe());
+        Action("image.fixScan", () => _images.Apply("fixing the scan", ImageEdits.FixScan));
+        Action("image.straighten", () => _images.Apply("straightening", ImageEdits.Straighten));
+        Action("image.cropContent", () => _images.Apply("cropping to the picture", ImageEdits.CropToContent));
+        Action("image.resetCrop", () => _images.Apply("resetting the crop", ImageEdits.ResetCrop));
+        Action("image.lock", () => _images.Apply("the shape lock", ImageEdits.ToggleAspectLock));
+        Action("image.colours", () => _images.DescribeColours());
+        Action("image.sample", SampleAPoint);
+        Action("image.history", () => _images.DescribeHistory());
+        Action("image.sweep", () => _images.ToggleSweep());
+        Action("image.advise", () => _images.AdviseColour());
+        Action("image.card", EditImageCard);
+        Action("image.toProject", SendImageToProject);
 
-        Action("imageHistogram", () => _images.ReadHistogram());
-        Action("imageCast", () => _images.ReadCast());
-        Action("imageColourLevels", ChooseColourLevels);
-        Action("imageBatch", RunBatch);
+        Action("image.histogram", () => _images.ReadHistogram());
+        Action("image.cast", () => _images.ReadCast());
+        Action("image.colourLevels", ChooseColourLevels);
+        Action("image.batch", RunBatch);
 
-        ParameterisedAction("imageCorrect", preset =>
+        ParameterisedAction("image.correct", preset =>
         {
             if (preset.Length > 0) _images.Correct(preset);
         });
 
-        ParameterisedAction("imageLevel", preset =>
+        ParameterisedAction("image.levels", preset =>
         {
             if (preset.Length > 0) _images.Level(preset);
         });
@@ -279,10 +277,10 @@ public sealed partial class MainWindow
         {
             if (preset.Length > 0) _images.ColourLevel(preset);
         });
-        Action("imageDraw", () => Prompt("Draw", string.Empty, "Draw", s => _images.AddShape(s)));
-        Action("imageExport", () =>
+        Action("image.draw", () => Prompt("Draw", string.Empty, "Draw", s => _images.AddShape(s)));
+        Action("image.export", () =>
             Prompt("Save as", SuggestedImageName(), "Save", path => _images.Export(path)));
-        Action("imageSplit", () =>
+        Action("image.split", () =>
             Prompt("Split into folder", System.IO.Path.GetTempPath(), "Split", d => _images.Split(d)));
 
         // The two menus that carry a value rather than being one command each.
