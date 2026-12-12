@@ -7,13 +7,12 @@ afternoon, M a few days, L a week or more. Done items leave this file and go to
 ## Before using it for real
 
 1. **Exercise crash recovery.** Kill the process hard mid-edit, reopen the folder, confirm the autosave is offered. Built and unit-tested, never done for real. S
-2. **Relink missing media.** A moved drive or renamed folder currently loses the project. Store paths relative to the project where possible; on open, list what is missing and offer to find it. M
-3. **Two-pass loudness and a loudness report.** Master render uses single-pass `loudnorm` to -14 LUFS. Measure first, then normalise, and say the integrated LUFS and true peak before and after. S
-4. **A sighted check of one render.** The measurements are good; they are not a substitute for someone confirming the picture is right. S
-5. **Try the new key dispatch by ear.** Keys now go through `KeyMap`: a view's own key wins, Control and Alt chords mean what the registry says, and the palette runs what you choose. Check with Orca: that a text field keeps its keys, that menu items still read their shortcut, that the palette's 200 ms delay before running (`PaletteRunDelayMs`) lets the focus announcement finish, and that `Ctrl+M` and `Ctrl+Shift+P` doing something else in the Timeline and Stream views is acceptable. S
-6. **Wire the last unwired keys.** `Shift+Space` loop, `Shift+F3` find previous, `Alt+Arrows` nudge placement. Listed in "Keys that do not work yet" in the manual. S
-7. **Hear transcription through once.** `T` in the media bin, on a machine without the model: the download and transcription progress, `Escape` stopping it from another view, and that the startup summary is heard after Orca reads the window title. Check the startup summary on NVDA too: a polite announcement before the window has focus can be dropped. S
-8. **Cut and publish one real video.** The deciding criterion for 1.0.
+2. **Two-pass loudness and a loudness report.** Master render uses single-pass `loudnorm` to -14 LUFS. Measure first, then normalise, and say the integrated LUFS and true peak before and after. S
+3. **A sighted check of one render.** The measurements are good; they are not a substitute for someone confirming the picture is right. S
+4. **Try the new key dispatch by ear.** Keys now go through `KeyMap`: a view's own key wins, Control and Alt chords mean what the registry says, and the palette runs what you choose. Check with Orca: that a text field keeps its keys, that menu items still read their shortcut, that the palette's 200 ms delay before running (`PaletteRunDelayMs`) lets the focus announcement finish, and that `Ctrl+M` and `Ctrl+Shift+P` doing something else in the Timeline and Stream views is acceptable. S
+5. **Wire the last unwired keys.** `Shift+Space` loop, `Shift+F3` find previous, `Alt+Arrows` nudge placement. Listed in "Keys that do not work yet" in the manual. S
+6. **Hear transcription through once.** `T` in the media bin, on a machine without the model: the download and transcription progress, `Escape` stopping it from another view, and that the startup summary is heard after Orca reads the window title. Check the startup summary on NVDA too: a polite announcement before the window has focus can be dropped. S
+7. **Cut and publish one real video.** The deciding criterion for 1.0.
 
 ## Tests and tooling
 
@@ -45,7 +44,7 @@ The reasons are in [ARCHITECTURE.md](ARCHITECTURE.md). Do these before the Windo
 
 ## Audio
 
-- Ducking: music drops under speech automatically, from the transcript's word timings. M
+- Ducking. The render already ducks the music bed under the programme with a sidechain compressor, 9 dB by default, set only in `edit.md`. Missing: a key to set it, ducking in preview, and ducking from the transcript's word timings, so the music drops before the first word rather than after it. M
 - Pan per track and per segment. S
 - An effect chain per track rather than per-segment presets only. M
 - Submix or bus for music versus voice. M

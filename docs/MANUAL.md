@@ -49,6 +49,7 @@ Every command is in the menu bar and the command palette (`Ctrl+Shift+P`, except
 | `Ctrl+S` / `Ctrl+Shift+S` | Save / save as |
 | `Ctrl+Shift+R` | Revert to the last save (asks first) |
 | `Ctrl+I` | Import video, audio or images |
+| `Ctrl+Alt+M` | Find missing media |
 | `Ctrl+Q` | Exit |
 | `Ctrl+Z` | Undo (the picture in the Images view, otherwise the video) |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / cut / paste |
@@ -448,6 +449,16 @@ Every few minutes (default 3; set in Preferences, 0 is off) a project that has a
 - Opening a project after a crash offers the recovery and says how much newer it is. Choosing no opens the saved project and leaves the recovery alone. Recovered work opens unsaved.
 - Every explicit save deletes the recovery file. A failing autosave says so once.
 - `Ctrl+Shift+O` recent projects; `Ctrl+Shift+I` reloads `edit.md`.
+
+### Missing media
+
+Media is stored relative to the project folder, with the last place it was found kept as well. So the project still finds its media in two cases:
+- the project folder and the media move together
+- the project folder moves on its own and the media stays put
+
+Save as re-points every file at the new folder.
+
+Opening a project says how many files are missing. `Ctrl+Alt+M` asks for a folder and looks under it, including subfolders, for every missing file by name. If two files share a name, the one in the matching subfolder wins. It says what it found and names what it did not. One undo puts every path back.
 
 ## Marking, finding and reviewing
 
