@@ -8,7 +8,7 @@ reader; nothing is synthesised by the application.
 
 ## Status
 
-Version 0.17.0, Linux only. All seventeen roadmap phases are built and 873
+Version 0.17.0, Linux only. All seventeen roadmap phases are built and 1517
 tests pass. It is not 1.0: no whole video has been cut and published with it
 yet. What is left is in [TODO.md](TODO.md).
 

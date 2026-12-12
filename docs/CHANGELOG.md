@@ -10,9 +10,37 @@ All notable changes to this project are listed here. The format follows
 - Weekly and on-demand Stryker.NET mutation testing workflow.
 - Stryker.NET as a local dotnet tool: `dotnet tool restore`, then `dotnet stryker` in tests/AccessibleVideoEditor.Core.Tests.
 - 30 tests for trim, roll, split re-anchoring, track removal, speed, span padding and transition clamping, found by the first mutation run (873 tests).
+- Whisper runs inside the application through whisper.cpp and fetches its own model; `T` in the media bin transcribes, and `Escape` stops it from any view.
+- `videocli doctor` says what is installed and what is missing; `--install` runs winget on Windows.
+- Config, data, cache and model paths per operating system.
+- Project files migrate from older versions through a version chain; version 1 is pinned by a committed golden file.
+- Media paths are stored relative to the project folder, with the last known absolute path as a fallback.
+- `Ctrl+Alt+M` finds missing media by name anywhere under a chosen folder. Opening a project says what is missing.
+- `Shift+B` pans a track, typed and said in words.
+- `Ctrl+Alt+B` adds a music bed from the cursor to the end; `Shift+D` sets how far it ducks.
+- Every external program launches through one process runner, so tests can stand in for ffmpeg.
+- Mutation-driven tests for edit verbs, clipboard, timecode, review, placement, multicam and the edit.md reader and writer. `EditOperations` 58 to 89 percent, `EdlReader` 34 to 80, `EdlWriter` 18 to 95 (1517 tests).
 
 ### Changed
 - Documentation consolidated: README, CHANGELOG, docs/TODO.md, docs/WHATS_NEW.md, docs/MANUAL.md, docs/ARCHITECTURE.md, docs/SETTINGS.md. ROADMAP.md and AUDIT.md replaced by TODO.md; CLIENTS.md folded into ARCHITECTURE.md.
+- Licensed under MIT.
+- Keys are resolved through the key map: a view's own key wins, and the palette runs what you choose.
+- Durations are said "1 second", with a point in every language.
+
+### Fixed
+- The render now includes b-roll, graphics, detached audio and track level, mute, solo and effects. Before, only titles, cards and the first music bed reached the file.
+- Track mute, solo, lock, rename and level can be undone, and mark the project unsaved.
+- Every edit marks the project unsaved.
+- Save As to a new folder no longer loses media paths.
+- Cutting b-roll or a title no longer deletes the programme under it. Cut refuses a locked track.
+- Reloading `edit.md` with a mistyped time changed the open project partway. It now reads into a copy and names the bad line. A reload also kept the project folder, so relative media paths still resolve.
+- A double quote in a title or hole note no longer cuts it short in `edit.md`.
+- `edit.md` lost quoted paths, title sub-cells, overlay delays and b-roll fit, and moved overlays after holes and pauses.
+- Five edits were wrong or half done: roll, split, disable, caption and overwrite from a source.
+- Group delete and subclip overwrite say which anchored items they lost.
+- The timecode parser accepted NaN and negative parts.
+- Every text prompt labels its field, says "nothing entered" when accepted empty, and says "cancelled" on Escape. Pan, level and ducking repeat what was refused.
+- Dismissing the media chooser says "nothing chosen".
 
 ## [0.17.0] - 2026-08-16
 

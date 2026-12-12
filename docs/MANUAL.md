@@ -137,6 +137,8 @@ A marked range wins over the segment under the cursor. With neither, a verb says
 | `Ctrl+Alt+E` | Audio effects, on this track or this segment |
 | `Ctrl+Alt+A` | Change over time: volume on a segment, position and opacity on an overlay |
 | `Shift+G` | Set this track's level |
+| `Shift+B` | Pan this track: centre, or left or right and a percentage, like left 30 |
+| `Shift+D` | How far the music bed here ducks under speech, in dB; 0 for none |
 | `X` | Set the transition at this boundary |
 | `Shift+X` | Audition the transition |
 | `1` to `9` | Cut to that multicam angle at the cursor |
@@ -146,7 +148,7 @@ A marked range wins over the segment under the cursor. With neither, a verb says
 | `Ctrl+Alt+D` | Read me the edit |
 | `Ctrl+F` | Find |
 
-Delete is ripple here and lift on `Shift+Delete`; Premiere has them the other way round. Ripple mode and snapping are announced when changed and are not undoable. Pasting onto a track of the wrong medium is refused aloud.
+Delete is ripple here and lift on `Shift+Delete`; Premiere has them the other way round. Ripple mode and snapping are announced when changed and are not undoable. Ripple mode is not yet obeyed: every edit ripples all tracks whatever it says. Pasting onto a track of the wrong medium is refused aloud.
 
 ### Playback
 
@@ -178,6 +180,8 @@ One row per track, announcing name, medium and any state that is on. Plain lette
 | `S` | Solo or unsolo |
 | `L` | Lock or unlock (locked tracks are excluded from ripple) |
 | `N` | Rename |
+| `Shift+G` | Set the level in dB |
+| `Shift+B` | Pan |
 | `Ctrl+T` | New track; asks for the type |
 | `Delete` | Delete this track, confirming first |
 | `F5` | Arm or disarm |
@@ -185,6 +189,8 @@ One row per track, announcing name, medium and any state that is on. Plain lette
 | `Ctrl+F5` | Choose input |
 | `Ctrl+Alt+F5` | Choose input channel |
 | `Ctrl+Shift+F5` | Choose monitoring output |
+
+Mute, solo, lock, rename, level and pan are undoable. A locked track refuses level and pan.
 
 Change a track's type (video, audio, image, mixed) from the track context menu or the palette. Arming sets the record target, names its input and runs the signal check (non-silent microphone, non-black frame, disk space). `R` also works in the Timeline.
 
@@ -390,6 +396,7 @@ A reading must fall 2 dB clear before a lower zone is announced again. Switching
 | `Ctrl+Shift+L` | Add a lower third (card with transparent background, over the video) |
 | `Ctrl+G` | Add an image, chosen from the media bin |
 | `Ctrl+B` | Add b-roll, chosen from the media bin |
+| `Ctrl+Alt+B` | Add a music bed from the cursor to the end, chosen from the media bin |
 | `Ctrl+E` | Edit the card under the cursor |
 
 (`Ctrl+Shift+L` is go-live in the Stream view.) B-roll covers picture and leaves programme sound alone. Full-screen cards (`Ctrl+Shift+T`) and inserting a card, hole or pause (`Ctrl+Shift+N`) work from any view. Templates: title card, section break, quote, lower third, end screen.
@@ -436,6 +443,8 @@ Groups: `Ctrl+Shift+G` groups the marked run; `Ctrl+Alt+G` lists them. Collapsed
 | `F2` | Master: 1080p plus `captions.srt` |
 | `Shift+F2` | Draft: 540p |
 | `Ctrl+F2` | Export presets |
+
+The render includes everything placed: b-roll picture and sound, graphics, detached audio, music beds ducked under the programme, and each track's level, pan, mute, solo and effects. Preview plays the programme only, so check a mix by rendering a draft.
 
 Master is blocked while holes remain. Presets: YouTube 1080p, YouTube 4K, Shorts, Square, Audio only, Small preview. Each says what it will cost before it runs, for example "Shorts. 1080 by 1920. The sides are cropped, losing about 68 percent of the frame." A preset changes only the final encode, and each writes its own file. Segments are cached by content hash, so changing one line re-renders one segment and reordering costs nothing. Output goes to `out/` in the project, or the render directory in Preferences.
 

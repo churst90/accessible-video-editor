@@ -8,19 +8,21 @@ afternoon, M a few days, L a week or more. Done items leave this file and go to
 
 1. **Exercise crash recovery.** Kill the process hard mid-edit, reopen the folder, confirm the autosave is offered. Built and unit-tested, never done for real. S
 2. **Two-pass loudness and a loudness report.** Master render uses single-pass `loudnorm` to -14 LUFS. Measure first, then normalise, and say the integrated LUFS and true peak before and after. S
-3. **A sighted check of one render.** The measurements are good; they are not a substitute for someone confirming the picture is right. S
+3. **A sighted check of one render.** The measurements are good; they are not a substitute for someone confirming the picture is right. B-roll, graphics and their placement reach the render only since this branch, and have never been watched. S
 4. **Try the new key dispatch by ear.** Keys now go through `KeyMap`: a view's own key wins, Control and Alt chords mean what the registry says, and the palette runs what you choose. Check with Orca: that a text field keeps its keys, that menu items still read their shortcut, that the palette's 200 ms delay before running (`PaletteRunDelayMs`) lets the focus announcement finish, and that `Ctrl+M` and `Ctrl+Shift+P` doing something else in the Timeline and Stream views is acceptable. S
 5. **Wire the last unwired keys.** `Shift+Space` loop, `Shift+F3` find previous, `Alt+Arrows` nudge placement. Listed in "Keys that do not work yet" in the manual. S
 6. **Hear transcription through once.** `T` in the media bin, on a machine without the model: the download and transcription progress, `Escape` stopping it from another view, and that the startup summary is heard after Orca reads the window title. Check the startup summary on NVDA too: a polite announcement before the window has focus can be dropped. S
-7. **Cut and publish one real video.** The deciding criterion for 1.0.
+7. **Make ripple mode do what it says, or remove it.** `Ctrl+Alt+R` announces "ripple this track" and "ripple off", and no edit reads the setting: every edit ripples all tracks. An announcement that is false is worse than none. M
+8. **Hear the mix in preview.** Preview plays the programme clips only. Music beds, detached audio, b-roll sound, ducking, and each track's level, pan, mute and solo are heard only in a render. M
+9. **Cut and publish one real video.** The deciding criterion for 1.0.
 
 ## Tests and tooling
 
 1. **Test that every registry key reaches a handler.** `KeyMap` now resolves every key, and `WiringTests` checks menu items and actions match ids. Still missing: a check that a key resolving to a command a view handles in its own switch actually has a case there. S
 2. **Key matching on non-US layouts.** Keys go through `gdk_key_event_get_match`, which finds the Latin key on layouts like Russian. Shifted symbols are still normalised for US only, and AZERTY digits are untested. Add a fallback that scans the keycode's keyvals for a Latin one. S
 3. **Pin the manual to the registry.** Extract the key tables from `docs/MANUAL.md` and check every key against `CommandRegistry`. The manual has drifted twice. S
-4. **Raise the mutation score on Core.** All of Core is at 55 percent: 8588 mutants, 1543 with no test reaching them. `EditOperations` and `TimelineMap` are at 61 percent. Most survivors left are untested range delete, ripple-mode paths, insert and overwrite boundaries. M
-5. **Assert spoken output.** About 100 surviving mutants in `EditOperations` are announcement strings - the wording can change to anything and no test fails. For a blind-first editor that string is the output. Assert the full announcement for each verb. M
+4. **Raise the mutation score on the rest of Core.** All of Core was 55 percent before this branch. Since then `EditOperations` is at 89, `EdlReader` 80, `EdlWriter` 95, with clipboard, timecode, review, placement and multicam tested by their spoken sentences. Not yet run: `Card`, `TimelineLayout`, `TrackProbe`, `Preferences`, `Playlist`, `StreamAreas`. Rerun the whole of Core for a new baseline. M
+5. **Assert spoken output everywhere else.** Done for the edit verbs. Every other announcement can still change to anything with no test failing. M
 6. **Engine, Playback and Vision coverage** (44, 20 and 30 percent). Every program they launch now goes through `IProcessRunner`, so `FakeProcessRunner` can stand in for ffmpeg; the tests are unwritten. M
 
 ## Architecture
@@ -31,6 +33,17 @@ The reasons are in [ARCHITECTURE.md](ARCHITECTURE.md). Do these before the Windo
 2. **Dispatcher and clock.** `IUiDispatcher` in place of `GLib.Functions.IdleAdd`, `IClock` and `ITimer` in place of `GLib.TimeoutAdd`, so autosave and playback ticks are testable. M
 3. **Announcement text out of GTK.** A narrator in App builds every sentence, so a second client speaks the same words. M
 4. **Move the views' key switches into the key map.** Each view still has a switch in `MainWindow.Keys.cs` for its own keys. Moving them to commands with handlers removes the last place a key can mean something the registry does not say. M
+
+## Known bugs
+
+Found by the mutation-testing pass and not yet fixed.
+
+- An overlay anchored to the end of a segment reads back from `edit.md` with a fixed 3 second length. S
+- A transition from the library reads back from `edit.md` as a custom one. S
+- A placement cell outside 1 to 9 is accepted from `edit.md`. S
+- Roll does not stop at a zero-length segment. S
+- Overwrite from a source past the end of the programme, and range delete leaving cut elements behind, need a look. S
+- A music bed ends where the last segment ended when it was added. Lengthening that segment, or adding segments after it, leaves the music short. S
 
 ## Editing
 
@@ -44,8 +57,8 @@ The reasons are in [ARCHITECTURE.md](ARCHITECTURE.md). Do these before the Windo
 
 ## Audio
 
-- Ducking. The render already ducks the music bed under the programme with a sidechain compressor, 9 dB by default, set only in `edit.md`. Missing: a key to set it, ducking in preview, and ducking from the transcript's word timings, so the music drops before the first word rather than after it. M
-- Pan per track and per segment. S
+- Ducking from the transcript's word timings, so the music drops before the first word rather than after it. M
+- Pan per segment. Pan per track is built. S
 - An effect chain per track rather than per-segment presets only. M
 - Submix or bus for music versus voice. M
 
