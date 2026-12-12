@@ -850,10 +850,14 @@ public class ImageIoProcessTests : IDisposable
         var document = ImageDocument.Open(Picture(), 100, 100);
         document.Shapes.Add(ShapeLanguage.Parse("fill navy")!);
 
-                var message = await new ImageIo(runner: runner).ExportAsync(document, Path.Combine(_directory, "out.png"));
+        var message = await new ImageIo(runner: runner).ExportAsync(document, Path.Combine(_directory, "out.png"));
 
         Assert.Equal("export failed: ffmpeg not found", message);
-        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "videoedit-overlay-*"));
+
+        // This export's own overlay, not every overlay in the temp folder:
+        // other image tests running alongside make and delete theirs there.
+        var overlay = Assert.Single(runner.Single.Arguments, a => a.Contains("videoedit-overlay-", StringComparison.Ordinal));
+        Assert.False(File.Exists(overlay), $"{overlay} was left behind");
     }
 }
 
