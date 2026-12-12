@@ -60,4 +60,56 @@ public class PlacementTests
         Assert.InRange(x, 0, 1);
         Assert.InRange(y, 0, 1);
     }
+
+    [Theory]
+    [InlineData(7, "top left - x 17%, y 17%")]
+    [InlineData(8, "top centre - x 50%, y 17%")]
+    [InlineData(9, "top right - x 83%, y 17%")]
+    [InlineData(4, "left - x 17%, y 50%")]
+    [InlineData(5, "centre - x 50%, y 50%")]
+    [InlineData(6, "right - x 83%, y 50%")]
+    [InlineData(1, "bottom left - x 17%, y 83%")]
+    [InlineData(2, "bottom centre - x 50%, y 83%")]
+    [InlineData(3, "bottom right - x 83%, y 83%")]
+    public void Every_cell_is_named_and_gives_its_percentages(int cell, string expected)
+    {
+        Assert.Equal(expected, new Placement(cell).Describe());
+    }
+
+    [Fact]
+    public void A_sub_cell_and_a_nudge_are_both_spoken()
+    {
+        Assert.Equal("centre, sub-cell 1 - x 39%, y 61%", new Placement(5, 1).Describe());
+        Assert.Equal("centre, sub-cell 9 - x 61%, y 39%", new Placement(5, 9).Describe());
+        Assert.Equal("centre, nudged - x 60%, y 40%", new Placement(5).Nudge(0.1, -0.1).Describe());
+    }
+
+    [Fact]
+    public void A_sub_cell_outside_one_to_nine_is_the_cell_centre()
+    {
+        Assert.Equal("centre - x 50%, y 50%", new Placement(5, 10).Describe());
+        Assert.Equal("centre - x 50%, y 50%", new Placement(5, -1).Describe());
+    }
+
+    [Fact]
+    public void Nudges_accumulate_and_are_clamped_so_nothing_leaves_the_canvas()
+    {
+        var placement = new Placement(5).Nudge(0.4, 0).Nudge(0.4, 0);
+        Assert.Equal(0.8, placement.NudgeX, 6);
+
+        var far = new Placement(5).Nudge(5, -5);
+        Assert.Equal(1, far.NudgeX);
+        Assert.Equal(-1, far.NudgeY);
+
+        var (x, y) = far.Resolve();
+        Assert.Equal(1, x);
+        Assert.Equal(0, y);
+    }
+
+    [Fact]
+    public void The_named_placements_are_centre_and_lower_third()
+    {
+        Assert.Equal(5, Placement.Centre.Cell);
+        Assert.Equal(2, Placement.LowerThird.Cell);
+    }
 }

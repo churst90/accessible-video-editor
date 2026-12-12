@@ -175,14 +175,24 @@ public static class GroupOperations
 
         var duration = members.Sum(m => m.Duration);
 
-        foreach (var element in members) project.Spine.Remove(element);
+        // Through DeleteSegment so overlays and markers anchored to a member are
+        // moved or reported, not left pointing at something that is gone.
+        var warnings = new List<string>();
+        foreach (var element in members)
+        {
+            foreach (var warning in EditOperations.DeleteSegment(project, element.Id).Warnings)
+            {
+                if (!warnings.Contains(warning)) warnings.Add(warning);
+            }
+        }
+
         project.Groups.Remove(group);
 
         // The count and the length both, because this is the most destructive
         // thing a group can do and "deleted the intro" does not tell you how
         // much of the video just went.
         return EditResult.Ok(
-            $"deleted {group.Name}, {members.Count} segments, {Timecode.Speak(duration)}");
+            $"deleted {group.Name}, {members.Count} segments, {Timecode.Speak(duration)}", warnings);
     }
 
     /// <summary>Disables or restores every segment in the group at once.</summary>

@@ -264,4 +264,19 @@ public class GroupTests
         Assert.NotNull(said);
         Assert.Contains("1 segment,", said);
     }
+
+    [Fact]
+    public void Deleting_a_group_does_not_leave_a_marker_pointing_at_a_segment_that_is_gone()
+    {
+        var project = FourSegments();
+        OverlayOperations.AddMarker(project, 2, "in the intro");
+        GroupFirstTwo(project);
+        project.Spine.RemoveRange(2, 2);
+
+        var result = GroupOperations.Delete(project, project.Groups[0].Id);
+
+        Assert.True(result.Changed);
+        Assert.Contains("lost its anchor", Assert.Single(result.Warnings));
+        Assert.Empty(project.Spine);
+    }
 }

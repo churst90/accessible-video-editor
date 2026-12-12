@@ -150,15 +150,16 @@ public static class SubclipOperations
         var map = TimelineMap.Build(project);
         var end = Math.Min(programmeTime + subclip.Duration, map.Duration);
 
+        var warnings = new List<string>();
         if (end > programmeTime)
         {
-            EditOperations.RemoveRange(project, programmeTime, end, out _);
+            EditOperations.RemoveRange(project, programmeTime, end, out warnings);
         }
 
         EditOperations.InsertRange(
             project, subclip.Source, subclip.In, subclip.Out, programmeTime, subclip.AudioTrack);
 
-        return EditResult.Ok($"overwrote {Timecode.Speak(subclip.Duration)} with {subclip.Name}");
+        return EditResult.Ok($"overwrote {Timecode.Speak(subclip.Duration)} with {subclip.Name}", warnings);
     }
 
     /// <summary>

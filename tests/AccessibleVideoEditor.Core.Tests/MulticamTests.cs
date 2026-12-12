@@ -324,4 +324,55 @@ public class MulticamTests
 
         Assert.Contains("close", result.Description);
     }
+
+    [Theory]
+    [InlineData(1.0, "a strong match")]
+    [InlineData(0.8, "a strong match")]
+    [InlineData(0.79, "a good match")]
+    [InlineData(0.6, "a good match")]
+    [InlineData(0.59, "a weak match, worth checking")]
+    [InlineData(0.35, "a weak match, worth checking")]
+    [InlineData(0.34, "no real match")]
+    [InlineData(0, "no real match")]
+    public void Confidence_is_put_into_words_at_each_threshold(double confidence, string expected)
+    {
+        Assert.Equal(expected, MulticamSync.DescribeConfidence(confidence));
+    }
+
+    [Fact]
+    public void An_angle_says_its_offset_and_confidence_or_that_it_is_not_synced()
+    {
+        var source = Ids.NewSource();
+
+        Assert.Equal(
+            "wide, not synced",
+            new CameraAngle { Source = source, Name = "wide" }.Describe());
+        Assert.Equal(
+            "close, offset 1.235 seconds, a good match",
+            new CameraAngle { Source = source, Name = "close", Offset = 1.23456, SyncConfidence = 0.7 }.Describe());
+        Assert.Equal(
+            "close, offset -2 seconds, a strong match",
+            new CameraAngle { Source = source, Name = "close", Offset = -2, SyncConfidence = 0.9 }.Describe());
+    }
+
+    [Fact]
+    public void A_group_says_how_many_angles_and_which_is_active()
+    {
+        var source = Ids.NewSource();
+        var group = new MulticamGroup { Id = Ids.NewGroup(), Name = "interview" };
+        Assert.Equal("interview, 0 angles", group.Describe());
+        Assert.Null(group.Active);
+
+        group.Angles.Add(new CameraAngle { Source = source, Name = "wide" });
+        Assert.Equal("interview, 1 angle, on wide", group.Describe());
+
+        group.Angles.Add(new CameraAngle { Source = source, Name = "close" });
+        group.ActiveAngle = 1;
+        Assert.Equal("interview, 2 angles, on close", group.Describe());
+
+        group.ActiveAngle = 9;
+        Assert.Equal("close", group.Active!.Name);
+        group.ActiveAngle = -3;
+        Assert.Equal("wide", group.Active!.Name);
+    }
 }

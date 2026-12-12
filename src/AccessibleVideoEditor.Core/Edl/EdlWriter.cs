@@ -24,7 +24,7 @@ public static class EdlWriter
 
         foreach (var music in project.Overlays.OfType<MusicItem>().Where(m => m.Enabled))
         {
-            var path = PathOf(project, music.Source);
+            var path = ArgPathOf(project, music.Source);
             builder.AppendLine(
                 $"!music {path} gain={Number(music.GainDb)} duck={Number(music.DuckDb)} " +
                 $"fadein={Number(music.FadeIn)} fadeout={Number(music.FadeOut)}");
@@ -80,7 +80,7 @@ public static class EdlWriter
                 $"{prefix}[{Timecode.Format(span.SourceIn)} -> {Timecode.Format(span.SourceOut)}] {span.Text}",
 
             ClipElement clip =>
-                $"{prefix}!clip {PathOf(project, clip.Source)} from={Timecode.Format(clip.SourceIn)} " +
+                $"{prefix}!clip {ArgPathOf(project, clip.Source)} from={Timecode.Format(clip.SourceIn)} " +
                 $"to={Timecode.Format(clip.SourceOut)} atrack={clip.AudioTrack}" +
                 (clip.GainDb != 0 ? $" gain={Number(clip.GainDb)}" : string.Empty),
 
@@ -102,7 +102,7 @@ public static class EdlWriter
             {
                 case BrollItem broll:
                     yield return
-                        $"!broll {PathOf(project, broll.Source)} from={Timecode.Format(broll.SourceIn)}" +
+                        $"!broll {ArgPathOf(project, broll.Source)} from={Timecode.Format(broll.SourceIn)}" +
                         $" gain={(broll.GainDb is { } g ? Number(g) : "mute")}" +
                         $" fit={broll.Fit.ToString().ToLowerInvariant()}";
                     break;
@@ -111,13 +111,16 @@ public static class EdlWriter
                     yield return
                         $"!title \"{title.Text}\" style={title.Style.ToString().ToLowerInvariant()}" +
                         $" cell={title.Placement.Cell}" +
+                        (title.Placement.SubCell != 0 ? $" sub={title.Placement.SubCell}" : string.Empty) +
+                        DelayOf(item) +
                         (item.Length is { } len ? $" dur={Number(len)}" : string.Empty);
                     break;
 
                 case GraphicItem graphic:
                     yield return
-                        $"!graphic {PathOf(project, graphic.Source)} cell={graphic.Placement.Cell}" +
+                        $"!graphic {ArgPathOf(project, graphic.Source)} cell={graphic.Placement.Cell}" +
                         $" sub={graphic.Placement.SubCell} scale={Number(graphic.Scale)}" +
+                        DelayOf(item) +
                         (item.Length is { } graphicLength ? $" dur={Number(graphicLength)}" : string.Empty);
                     break;
             }
@@ -133,6 +136,19 @@ public static class EdlWriter
 
     private static string PathOf(Project project, SourceId id) =>
         project.SourceOf(id)?.Path ?? id.ToString();
+
+    /// <summary>
+    /// A path as a directive argument. The reader splits on spaces, so a path
+    /// with one has to be quoted or it reads back as a different file.
+    /// </summary>
+    private static string ArgPathOf(Project project, SourceId id)
+    {
+        var path = PathOf(project, id);
+        return path.Any(char.IsWhiteSpace) ? $"\"{path}\"" : path;
+    }
+
+    private static string DelayOf(OverlayItem item) =>
+        item.Start.Offset != 0 ? $" delay={Number(item.Start.Offset)}" : string.Empty;
 
     private static string Number(double value) =>
         value.ToString("0.###", CultureInfo.InvariantCulture);

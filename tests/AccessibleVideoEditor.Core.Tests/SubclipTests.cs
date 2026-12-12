@@ -183,4 +183,21 @@ public class SubclipTests
     {
         Assert.Equal("no subclips yet", SubclipOperations.Describe(Project.CreateDefault("empty")));
     }
+
+    [Fact]
+    public void Overwriting_over_an_anchored_marker_says_what_happened_to_it()
+    {
+        var project = WithSource(out var source);
+        project.Spine.Add(new SpanElement
+        {
+            Id = Ids.NewElement(), Source = source, SourceIn = 0, SourceOut = 10, Text = "base",
+        });
+        OverlayOperations.AddMarker(project, 5, "here");
+        SubclipOperations.Create(project, source, 20, 30, "new");
+
+        var result = SubclipOperations.Overwrite(project, project.Subclips[0].Id, 0);
+
+        Assert.True(result.Changed);
+        Assert.Contains("lost its anchor", Assert.Single(result.Warnings));
+    }
 }
