@@ -1,4 +1,5 @@
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Core.Samples;
 
@@ -8,7 +9,7 @@ namespace AccessibleVideoEditor.Core.Samples;
 /// </summary>
 public static class DemoProject
 {
-    public static Project Create()
+    public static Project Create(IAppPaths? paths = null)
     {
         var project = Project.CreateDefault("Accessible Video Editor demo timeline");
 
@@ -17,8 +18,7 @@ public static class DemoProject
         // name when it has not been generated, and playback then says the media
         // is missing rather than failing silently.
         var generated = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".local", "share", "videoedit", "demo", "take1.mkv");
+            (paths ?? AppPaths.Current).DataDirectory, "demo", "take1.mkv");
 
         var take = new Source
         {

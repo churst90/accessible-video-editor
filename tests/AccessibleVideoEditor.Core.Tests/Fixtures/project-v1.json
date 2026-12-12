@@ -1,0 +1,980 @@
+{
+  "schemaVersion": 1,
+  "name": "Golden version one",
+  "settings": {
+    "canvasWidth": 1280,
+    "canvasHeight": 720,
+    "fps": 25,
+    "spanPadIn": 0.08,
+    "spanPadOut": 0.2,
+    "jumpCutDuration": 0.12,
+    "sceneTransitionDuration": 0.4,
+    "rippleMode": "focusedTrack",
+    "verbosity": "verbose",
+    "audioScrub": false,
+    "audioScrubLength": 0.18,
+    "earcons": true,
+    "monitorOutputName": "HDMI 1",
+    "stillDuration": 6,
+    "kenBurnsByDefault": true,
+    "snap": true,
+    "targetLoudnessLufs": -16,
+    "targetTruePeakDb": -1.5
+  },
+  "sources": [
+    {
+      "id": "srcCam",
+      "path": "media/take1.mkv",
+      "kind": "video",
+      "duration": 120,
+      "width": 1920,
+      "height": 1080,
+      "fps": 30,
+      "audioTracks": [
+        {
+          "index": 0,
+          "label": "mic",
+          "channels": 1
+        },
+        {
+          "index": 1,
+          "label": "desktop",
+          "channels": 2
+        }
+      ],
+      "transcriptPath": "media/take1.json",
+      "captureIssues": [
+        {
+          "start": 3.5,
+          "end": 4.25,
+          "kind": "clipping",
+          "detail": "peaks"
+        }
+      ]
+    },
+    {
+      "id": "srcScr",
+      "path": "media/screen.mkv",
+      "kind": "video",
+      "duration": 90,
+      "width": 2560,
+      "height": 1440,
+      "fps": 60,
+      "audioTracks": [],
+      "captureIssues": []
+    },
+    {
+      "id": "srcMus",
+      "path": "media/music.flac",
+      "kind": "audio",
+      "duration": 200,
+      "width": 0,
+      "height": 0,
+      "fps": 0,
+      "audioTracks": [],
+      "captureIssues": []
+    },
+    {
+      "id": "srcImg",
+      "path": "media/logo.png",
+      "kind": "image",
+      "duration": 0,
+      "width": 512,
+      "height": 512,
+      "fps": 0,
+      "audioTracks": [],
+      "captureIssues": []
+    }
+  ],
+  "tracks": [
+    {
+      "id": "trk01",
+      "name": "Programme",
+      "kind": "programme",
+      "media": "mixed",
+      "order": 0,
+      "armed": false,
+      "channel": "all",
+      "muted": false,
+      "soloed": false,
+      "locked": false,
+      "gainDb": 0,
+      "effects": [],
+      "acceptsInput": "camera"
+    },
+    {
+      "id": "trk02",
+      "name": "B-roll",
+      "kind": "overlay",
+      "media": "video",
+      "order": 1,
+      "armed": false,
+      "channel": "all",
+      "muted": true,
+      "soloed": false,
+      "locked": false,
+      "gainDb": 0,
+      "effects": [],
+      "acceptsInput": "camera"
+    },
+    {
+      "id": "trk03",
+      "name": "Graphics",
+      "kind": "graphics",
+      "media": "image",
+      "order": 2,
+      "armed": false,
+      "channel": "all",
+      "muted": false,
+      "soloed": false,
+      "locked": false,
+      "gainDb": 0,
+      "effects": [],
+      "acceptsInput": "none"
+    },
+    {
+      "id": "trk04",
+      "name": "Music",
+      "kind": "audio",
+      "media": "audio",
+      "order": 3,
+      "armed": false,
+      "channel": "all",
+      "muted": false,
+      "soloed": false,
+      "locked": false,
+      "gainDb": -14,
+      "effects": [
+        {
+          "kind": "highPass",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "rumble filter",
+          "purpose": "takes out traffic, footsteps and desk bumps",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        },
+        {
+          "kind": "noiseReduction",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "room tone removal",
+          "purpose": "takes out steady hiss and room noise",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        },
+        {
+          "kind": "compress",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "levelling",
+          "purpose": "evens out loud and quiet parts",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        },
+        {
+          "kind": "presence",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "presence lift",
+          "purpose": "brings the voice forward and makes it clearer",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        }
+      ],
+      "acceptsInput": "microphone"
+    }
+  ],
+  "subclips": [
+    {
+      "id": "sub1",
+      "source": "srcScr",
+      "name": "the demo",
+      "in": 10,
+      "out": 25,
+      "audioTrack": 1,
+      "note": "clean run",
+      "duration": 15
+    }
+  ],
+  "groups": [
+    {
+      "id": "grpIntro",
+      "name": "the intro",
+      "members": [
+        "elSpan1",
+        "elSpan2"
+      ],
+      "collapsed": false
+    }
+  ],
+  "multicams": [
+    {
+      "id": "mcInt",
+      "name": "interview",
+      "angles": [
+        {
+          "source": "srcCam",
+          "name": "wide",
+          "offset": 0,
+          "syncConfidence": 0.95,
+          "synced": true
+        },
+        {
+          "source": "srcScr",
+          "name": "screen",
+          "offset": 2.5,
+          "syncConfidence": 0.8,
+          "synced": true
+        }
+      ],
+      "activeAngle": 1,
+      "active": {
+        "source": "srcScr",
+        "name": "screen",
+        "offset": 2.5,
+        "syncConfidence": 0.8,
+        "synced": true
+      }
+    }
+  ],
+  "customTransitions": [
+    {
+      "name": "my wipe",
+      "definition": "wiperight",
+      "isExpression": false,
+      "duration": 0.8
+    }
+  ],
+  "spine": [
+    {
+      "kind": "span",
+      "source": "srcCam",
+      "sourceIn": 1,
+      "sourceOut": 5.5,
+      "text": "Welcome back to the channel.",
+      "words": [
+        {
+          "text": "Welcome",
+          "start": 1,
+          "end": 1.4
+        },
+        {
+          "text": "back",
+          "start": 1.5,
+          "end": 1.8
+        },
+        {
+          "text": "to",
+          "start": 1.9,
+          "end": 2
+        },
+        {
+          "text": "the",
+          "start": 2.1,
+          "end": 2.2
+        },
+        {
+          "text": "channel.",
+          "start": 2.3,
+          "end": 3
+        }
+      ],
+      "duration": 4.5,
+      "id": "elSpan1",
+      "enabled": true,
+      "muted": false,
+      "hidden": false,
+      "caption": "Welcome back!",
+      "captioned": true,
+      "takes": [
+        {
+          "id": "tk1",
+          "source": "srcCam",
+          "sourceIn": 1,
+          "sourceOut": 5.5,
+          "label": "first",
+          "issues": [],
+          "duration": 4.5
+        },
+        {
+          "id": "tk2",
+          "source": "srcCam",
+          "sourceIn": 20,
+          "sourceOut": 24,
+          "label": "no stumble",
+          "issues": [
+            {
+              "start": 21,
+              "end": 21.5,
+              "kind": "clipping"
+            }
+          ],
+          "duration": 4
+        }
+      ],
+      "takeIndex": 1,
+      "effectiveCaption": "Welcome back!",
+      "fadeIn": 0.3,
+      "fadeOut": 0.2,
+      "fadeTarget": "video",
+      "effects": [
+        {
+          "kind": "deEss",
+          "amount": 0.6,
+          "enabled": true,
+          "name": "de-ess",
+          "purpose": "softens harsh S sounds",
+          "noiseReductionDb": 16.799999999999997,
+          "highPassHz": 112,
+          "presenceDb": 3.5999999999999996,
+          "warmthDb": 3,
+          "compressRatio": 5.4,
+          "gateDb": -42,
+          "loudnessTarget": -17.6
+        }
+      ],
+      "automation": [
+        {
+          "target": "volume",
+          "shape": "dip",
+          "from": 0,
+          "to": -18,
+          "length": 2,
+          "delay": 0,
+          "unit": "decibels"
+        }
+      ],
+      "kenBurns": "none",
+      "speed": 1.25
+    },
+    {
+      "kind": "span",
+      "source": "srcCam",
+      "sourceIn": 6,
+      "sourceOut": 11,
+      "text": "Today we look at the order panel.",
+      "words": [
+        {
+          "text": "Today",
+          "start": 6,
+          "end": 6.3
+        },
+        {
+          "text": "we",
+          "start": 6.4,
+          "end": 6.5
+        }
+      ],
+      "duration": 5,
+      "id": "elSpan2",
+      "enabled": true,
+      "transitionIn": {
+        "type": "wipeLeft",
+        "duration": 0.6,
+        "soundPath": "media/whoosh.wav",
+        "soundGainDb": -9,
+        "duckDb": 4,
+        "hasSound": true,
+        "ffmpegName": "wipeleft"
+      },
+      "muted": true,
+      "hidden": false,
+      "captioned": false,
+      "takes": [],
+      "takeIndex": 0,
+      "fadeIn": 0,
+      "fadeOut": 0,
+      "fadeTarget": "both",
+      "effects": [],
+      "automation": [],
+      "kenBurns": "none",
+      "speed": 1
+    },
+    {
+      "kind": "clip",
+      "source": "srcScr",
+      "sourceIn": 10,
+      "sourceOut": 25,
+      "audioTrack": 1,
+      "gainDb": -3,
+      "fit": "auto",
+      "duration": 15,
+      "id": "elClip1",
+      "enabled": true,
+      "transitionIn": {
+        "type": "custom",
+        "duration": 0.8,
+        "customType": "circleopen",
+        "soundGainDb": -6,
+        "duckDb": 0,
+        "hasSound": false,
+        "ffmpegName": "circleopen"
+      },
+      "muted": false,
+      "hidden": false,
+      "captioned": true,
+      "takes": [],
+      "takeIndex": 0,
+      "fadeIn": 0,
+      "fadeOut": 0,
+      "fadeTarget": "both",
+      "effects": [],
+      "automation": [],
+      "kenBurns": "none",
+      "speed": 1
+    },
+    {
+      "kind": "card",
+      "length": 3,
+      "composition": {
+        "background": {
+          "kind": "solid",
+          "colour": "#101014",
+          "secondColour": "#2A2A3A",
+          "direction": "vertical",
+          "dim": 0.35
+        },
+        "layout": "stack",
+        "layers": [
+          {
+            "kind": "text",
+            "text": "Chapter one",
+            "size": "huge",
+            "bold": true,
+            "colour": "#FFFFFF",
+            "maxWidth": 0.8,
+            "nominalHeight": 0.18,
+            "placement": {
+              "cell": 5,
+              "subCell": 0,
+              "nudgeX": 0,
+              "nudgeY": 0,
+              "column": 1,
+              "row": 1,
+              "anchor": {
+                "horizontal": "centre",
+                "vertical": "middle"
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "text": "the setup",
+            "size": "medium",
+            "bold": false,
+            "colour": "#FFFFFF",
+            "maxWidth": 0.8,
+            "nominalHeight": 0.08,
+            "placement": {
+              "cell": 5,
+              "subCell": 0,
+              "nudgeX": 0,
+              "nudgeY": 0,
+              "column": 1,
+              "row": 1,
+              "anchor": {
+                "horizontal": "centre",
+                "vertical": "middle"
+              }
+            }
+          }
+        ],
+        "stackAnchor": "middle",
+        "stackSpacing": 0.04
+      },
+      "duration": 3,
+      "id": "elCard1",
+      "enabled": true,
+      "muted": false,
+      "hidden": false,
+      "captioned": true,
+      "takes": [],
+      "takeIndex": 0,
+      "fadeIn": 0,
+      "fadeOut": 0,
+      "fadeTarget": "both",
+      "effects": [],
+      "automation": [],
+      "kenBurns": "zoomIn",
+      "speed": 1
+    },
+    {
+      "kind": "hole",
+      "length": 2,
+      "note": "record the pickup here",
+      "duration": 2,
+      "id": "elHole1",
+      "enabled": false,
+      "muted": false,
+      "hidden": false,
+      "captioned": true,
+      "takes": [],
+      "takeIndex": 0,
+      "fadeIn": 0,
+      "fadeOut": 0,
+      "fadeTarget": "both",
+      "effects": [],
+      "automation": [],
+      "kenBurns": "none",
+      "speed": 1
+    },
+    {
+      "kind": "pause",
+      "length": 0.75,
+      "duration": 0.75,
+      "id": "elPause1",
+      "enabled": true,
+      "muted": false,
+      "hidden": true,
+      "captioned": true,
+      "takes": [],
+      "takeIndex": 0,
+      "fadeIn": 0,
+      "fadeOut": 0,
+      "fadeTarget": "both",
+      "effects": [],
+      "automation": [],
+      "kenBurns": "none",
+      "speed": 1
+    },
+    {
+      "kind": "span",
+      "source": "srcCam",
+      "sourceIn": 30,
+      "sourceOut": 34,
+      "text": "That is all.",
+      "words": [],
+      "duration": 4,
+      "id": "elSpan3",
+      "enabled": true,
+      "transitionIn": {
+        "type": "cut",
+        "duration": 0,
+        "soundGainDb": -6,
+        "duckDb": 0,
+        "hasSound": false,
+        "ffmpegName": "cut"
+      },
+      "muted": false,
+      "hidden": false,
+      "captioned": true,
+      "takes": [],
+      "takeIndex": 0,
+      "effectiveCaption": "That is all.",
+      "fadeIn": 0,
+      "fadeOut": 0,
+      "fadeTarget": "both",
+      "effects": [],
+      "automation": [],
+      "kenBurns": "none",
+      "speed": 1
+    }
+  ],
+  "overlays": [
+    {
+      "kind": "title",
+      "text": "Cody Hurst",
+      "placement": {
+        "cell": 9,
+        "subCell": 1,
+        "nudgeX": 0.5,
+        "nudgeY": -0.25,
+        "column": 2,
+        "row": 0,
+        "anchor": {
+          "horizontal": "right",
+          "vertical": "top"
+        }
+      },
+      "style": "corner",
+      "id": "itTitle",
+      "track": "trk03",
+      "enabled": true,
+      "muted": false,
+      "hidden": false,
+      "start": {
+        "element": "elSpan1",
+        "offset": 0.5
+      },
+      "length": 4,
+      "automation": [
+        {
+          "target": "positionX",
+          "shape": "easeOut",
+          "from": -20,
+          "to": 50,
+          "length": 0.6,
+          "delay": 0,
+          "unit": "percent"
+        },
+        {
+          "target": "opacity",
+          "shape": "ramp",
+          "from": 0,
+          "to": 100,
+          "length": 0.4,
+          "delay": 0.1,
+          "unit": "percent"
+        }
+      ]
+    },
+    {
+      "kind": "broll",
+      "source": "srcScr",
+      "sourceIn": 40,
+      "audioTrack": 1,
+      "gainDb": -12,
+      "fit": "auto",
+      "loop": false,
+      "id": "itBroll",
+      "track": "trk02",
+      "enabled": true,
+      "muted": false,
+      "hidden": false,
+      "start": {
+        "element": "elSpan2",
+        "offset": 1
+      },
+      "end": {
+        "element": "elSpan2",
+        "offset": 4
+      },
+      "automation": []
+    },
+    {
+      "kind": "graphic",
+      "source": "srcImg",
+      "placement": {
+        "cell": 7,
+        "subCell": 0,
+        "nudgeX": 0,
+        "nudgeY": 0,
+        "column": 0,
+        "row": 0,
+        "anchor": {
+          "horizontal": "left",
+          "vertical": "top"
+        }
+      },
+      "scale": 0.1,
+      "opacity": 0.8,
+      "id": "itLogo",
+      "track": "trk03",
+      "enabled": true,
+      "muted": false,
+      "hidden": false,
+      "start": {
+        "element": "elSpan3",
+        "offset": 0
+      },
+      "length": 3,
+      "automation": []
+    },
+    {
+      "kind": "card",
+      "composition": {
+        "background": {
+          "kind": "transparent",
+          "colour": "#101014",
+          "secondColour": "#2A2A3A",
+          "direction": "vertical",
+          "dim": 0.35
+        },
+        "layout": "stack",
+        "layers": [
+          {
+            "kind": "text",
+            "text": "Cody",
+            "size": "large",
+            "bold": true,
+            "colour": "#FFFFFF",
+            "maxWidth": 0.8,
+            "nominalHeight": 0.12,
+            "placement": {
+              "cell": 1,
+              "subCell": 0,
+              "nudgeX": 0,
+              "nudgeY": 0,
+              "column": 0,
+              "row": 2,
+              "anchor": {
+                "horizontal": "left",
+                "vertical": "bottom"
+              }
+            }
+          },
+          {
+            "kind": "text",
+            "text": "host",
+            "size": "small",
+            "bold": false,
+            "colour": "#FFFFFF",
+            "maxWidth": 0.8,
+            "nominalHeight": 0.05,
+            "placement": {
+              "cell": 1,
+              "subCell": 0,
+              "nudgeX": 0,
+              "nudgeY": 0,
+              "column": 0,
+              "row": 2,
+              "anchor": {
+                "horizontal": "left",
+                "vertical": "bottom"
+              }
+            }
+          }
+        ],
+        "stackAnchor": "bottom",
+        "stackSpacing": 0.01
+      },
+      "id": "itCard",
+      "track": "trk03",
+      "enabled": true,
+      "muted": false,
+      "hidden": true,
+      "start": {
+        "element": "elClip1",
+        "offset": 2
+      },
+      "length": 2.5,
+      "automation": []
+    },
+    {
+      "kind": "audio",
+      "source": "srcCam",
+      "sourceIn": 50,
+      "gainDb": -5,
+      "audioTrack": 1,
+      "linkedTo": "elSpan2",
+      "id": "itAudio",
+      "track": "trk04",
+      "enabled": true,
+      "muted": false,
+      "hidden": false,
+      "start": {
+        "element": "elSpan2",
+        "offset": 0
+      },
+      "length": 3,
+      "automation": []
+    },
+    {
+      "kind": "music",
+      "source": "srcMus",
+      "gainDb": -22,
+      "duckDb": 10,
+      "fadeIn": 1.5,
+      "fadeOut": 3,
+      "id": "itMusic",
+      "track": "trk04",
+      "enabled": true,
+      "muted": false,
+      "hidden": false,
+      "start": {
+        "element": "elSpan1",
+        "offset": 0
+      },
+      "end": {
+        "element": "elSpan3",
+        "offset": 4
+      },
+      "automation": [
+        {
+          "target": "volume",
+          "shape": "steady",
+          "from": -3,
+          "to": -3,
+          "length": 0,
+          "delay": 0,
+          "unit": "decibels"
+        }
+      ]
+    }
+  ],
+  "markers": [
+    {
+      "id": "mk1",
+      "at": {
+        "element": "elSpan1",
+        "offset": 1.5
+      },
+      "label": "Introduction",
+      "kind": "chapter"
+    },
+    {
+      "id": "mk2",
+      "at": {
+        "element": "elClip1",
+        "offset": 0
+      },
+      "label": "blurry here",
+      "kind": "issue"
+    },
+    {
+      "id": "mk3",
+      "at": {
+        "element": "elSpan3",
+        "offset": 0.25
+      },
+      "label": "note to self",
+      "kind": "user"
+    }
+  ],
+  "programmeTrack": {
+    "id": "trk01",
+    "name": "Programme",
+    "kind": "programme",
+    "media": "mixed",
+    "order": 0,
+    "armed": false,
+    "channel": "all",
+    "muted": false,
+    "soloed": false,
+    "locked": false,
+    "gainDb": 0,
+    "effects": [],
+    "acceptsInput": "camera"
+  },
+  "inOrder": [
+    {
+      "id": "trk01",
+      "name": "Programme",
+      "kind": "programme",
+      "media": "mixed",
+      "order": 0,
+      "armed": false,
+      "channel": "all",
+      "muted": false,
+      "soloed": false,
+      "locked": false,
+      "gainDb": 0,
+      "effects": [],
+      "acceptsInput": "camera"
+    },
+    {
+      "id": "trk02",
+      "name": "B-roll",
+      "kind": "overlay",
+      "media": "video",
+      "order": 1,
+      "armed": false,
+      "channel": "all",
+      "muted": true,
+      "soloed": false,
+      "locked": false,
+      "gainDb": 0,
+      "effects": [],
+      "acceptsInput": "camera"
+    },
+    {
+      "id": "trk03",
+      "name": "Graphics",
+      "kind": "graphics",
+      "media": "image",
+      "order": 2,
+      "armed": false,
+      "channel": "all",
+      "muted": false,
+      "soloed": false,
+      "locked": false,
+      "gainDb": 0,
+      "effects": [],
+      "acceptsInput": "none"
+    },
+    {
+      "id": "trk04",
+      "name": "Music",
+      "kind": "audio",
+      "media": "audio",
+      "order": 3,
+      "armed": false,
+      "channel": "all",
+      "muted": false,
+      "soloed": false,
+      "locked": false,
+      "gainDb": -14,
+      "effects": [
+        {
+          "kind": "highPass",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "rumble filter",
+          "purpose": "takes out traffic, footsteps and desk bumps",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        },
+        {
+          "kind": "noiseReduction",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "room tone removal",
+          "purpose": "takes out steady hiss and room noise",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        },
+        {
+          "kind": "compress",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "levelling",
+          "purpose": "evens out loud and quiet parts",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        },
+        {
+          "kind": "presence",
+          "amount": 0.5,
+          "enabled": true,
+          "name": "presence lift",
+          "purpose": "brings the voice forward and makes it clearer",
+          "noiseReductionDb": 15,
+          "highPassHz": 100,
+          "presenceDb": 3,
+          "warmthDb": 2.5,
+          "compressRatio": 4.75,
+          "gateDb": -45,
+          "loudnessTarget": -18.5
+        }
+      ],
+      "acceptsInput": "microphone"
+    }
+  ],
+  "holes": []
+}

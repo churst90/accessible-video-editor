@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Core.Streaming;
 
 namespace AccessibleVideoEditor.Core.Settings;
@@ -51,13 +52,11 @@ public sealed class AppSettings
 
     // ---- loading and saving ------------------------------------------------
 
-    public static string DirectoryPath =>
-        Path.Combine(
-            Environment.GetEnvironmentVariable("XDG_CONFIG_HOME")
-            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config"),
-            "video");
+    public static string DirectoryPath => AppPaths.Current.ConfigDirectory;
 
-    public static string FilePath => Path.Combine(DirectoryPath, "settings.json");
+    public static string FilePath => FilePathIn(AppPaths.Current);
+
+    public static string FilePathIn(IAppPaths paths) => Path.Combine(paths.ConfigDirectory, "settings.json");
 
     private static JsonSerializerOptions Json => new()
     {

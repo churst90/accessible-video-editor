@@ -2,7 +2,13 @@
 
 Which file holds what. Rule: if the setting should travel with the project to another computer it is a project setting; if it describes you or this machine it is an application setting; if it is a password it is a secret.
 
-Linux-specific paths (for the planned Windows head): `XDG_CONFIG_HOME` and `~/.config`, `~/.local/share/videoedit`, and `~/voice/venv`.
+Paths below are the Linux ones. `AppPaths` in Core picks them per system:
+
+- Config (settings and secrets): `$XDG_CONFIG_HOME/video` or `~/.config/video` on Linux, `%APPDATA%\AccessibleVideoEditor` on Windows, `~/Library/Application Support/AccessibleVideoEditor` on macOS.
+- Data (recordings, demo, models): `$XDG_DATA_HOME/videoedit` or `~/.local/share/videoedit` on Linux, `%LOCALAPPDATA%\AccessibleVideoEditor` on Windows, the config directory on macOS.
+- Cache: `$XDG_CACHE_HOME/videoedit` or `~/.cache/videoedit` on Linux, `%LOCALAPPDATA%\AccessibleVideoEditor\Cache` on Windows, `~/Library/Caches/AccessibleVideoEditor` on macOS.
+
+Project files carry a schema version. An older one is upgraded on open through `ProjectMigrations`; a newer one is refused with a message saying so. `tests/.../Fixtures/project-v1.json` pins the version 1 format.
 
 ## Files
 
@@ -19,7 +25,7 @@ Linux-specific paths (for the planned Windows head): `XDG_CONFIG_HOME` and `~/.c
 | `~/voice/venv/bin/python` | Default Whisper interpreter, used when `WhisperPython` is empty. |
 | Cache directory | `Tools.CacheDirectory`; empty means beside each project. |
 
-`Ctrl+,` edits application settings except secrets. Secrets are set only in the Stream view (`K`); `Shift+K` reads back which are saved, never values. Nothing in the secret store is spoken, shown or logged. Keeping secrets in a separate file allows owner-only permissions and lets `settings.json` be shared or pasted into a bug report.
+`Ctrl+Comma` edits application settings except secrets. Secrets are set only in the Stream view (`K`); `Shift+K` reads back which are saved, never values. Nothing in the secret store is spoken, shown or logged. Keeping secrets in a separate file allows owner-only permissions and lets `settings.json` be shared or pasted into a bug report.
 
 ## Application settings (`settings.json`)
 
