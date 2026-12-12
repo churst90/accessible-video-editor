@@ -22,7 +22,16 @@ key must not.
 | Application | `~/.config/video/settings.json` | you, this machine, and what new projects start from |
 | Secrets | `~/.config/video/secrets.json` | stream keys and access tokens, owner-readable only |
 
-`XDG_CONFIG_HOME` is honoured if it is set.
+The paths above are the Linux ones, and `XDG_CONFIG_HOME` is honoured if it is
+set. On Windows the same two files are in `%APPDATA%\AccessibleVideoEditor`,
+and on macOS in `~/Library/Application Support/AccessibleVideoEditor`.
+Recordings and downloaded models go in the data directory
+(`~/.local/share/videoedit` on Linux, `%LOCALAPPDATA%\AccessibleVideoEditor` on
+Windows).
+
+Project files carry a schema version. A project saved by an older build is
+upgraded when it is opened; one saved by a newer build is refused with a
+message saying so, rather than opened wrongly.
 
 **`Ctrl+,` edits the application settings** without opening the file. Everything
 except the secrets: those are set in the streamer view and are never read back

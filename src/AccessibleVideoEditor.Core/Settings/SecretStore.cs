@@ -1,4 +1,5 @@
 using System.Text.Json;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Core.Streaming;
 
 namespace AccessibleVideoEditor.Core.Settings;
@@ -13,7 +14,9 @@ public sealed class SecretStore
 {
     private Dictionary<string, string> _values = [];
 
-    public static string FilePath => Path.Combine(AppSettings.DirectoryPath, "secrets.json");
+    public static string FilePath => FilePathIn(AppPaths.Current);
+
+    public static string FilePathIn(IAppPaths paths) => Path.Combine(paths.ConfigDirectory, "secrets.json");
 
     public static SecretStore Load(string? path = null)
     {
@@ -60,9 +63,9 @@ public sealed class SecretStore
     }
 
     /// <summary>
-    /// Owner read and write only. Best effort - on a platform without Unix
-    /// permissions this does nothing, and the file is no worse off than any
-    /// other file there.
+    /// Owner read and write only. Best effort. Windows has no Unix mode, and
+    /// <c>SetUnixFileMode</c> throws there; its per-user profile directory is
+    /// already readable by that user alone, so the file is no worse off.
     /// </summary>
     public static void Protect(string file)
     {

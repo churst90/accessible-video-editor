@@ -306,8 +306,7 @@ public sealed partial class MainWindow
         }
 
         var directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            ".local", "share", "videoedit", "recordings");
+            AccessibleVideoEditor.Core.Platform.AppPaths.Current.DataDirectory, "recordings");
 
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
 
