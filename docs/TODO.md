@@ -2,7 +2,7 @@
 
 Everything open, in priority order within each section. Sizes: S is an
 afternoon, M a few days, L a week or more. Done items leave this file and go to
-[CHANGELOG.md](../CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Before using it for real
 

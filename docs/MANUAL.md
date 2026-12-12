@@ -6,7 +6,7 @@ Keys are checked against `CommandRegistry.cs` and the key handlers in `MainWindo
 
 ## Getting started
 
-Build and run: see [README.md](../README.md).
+Build and run: see [README.md](README.md).
 
 1. `Ctrl+N` new project, or `Ctrl+O` open one. A project is a folder holding `project.json`.
 2. `Ctrl+4` media bin, then `Ctrl+I` to import video, audio or images.

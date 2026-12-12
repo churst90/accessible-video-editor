@@ -10,7 +10,7 @@ reader; nothing is synthesised by the application.
 
 Version 0.17.0, Linux only. All seventeen roadmap phases are built and 873
 tests pass. It is not 1.0: no whole video has been cut and published with it
-yet. What is left is in [docs/TODO.md](docs/TODO.md).
+yet. What is left is in [TODO.md](TODO.md).
 
 What it does:
 
@@ -22,7 +22,7 @@ What it does:
 
 ## Build and run
 
-Needs the .NET 10 SDK and GTK 4.14 or newer.
+Needs the .NET 10 SDK and GTK 4.14 or newer. Run these from the repository root.
 
     dotnet build
     dotnet test
@@ -49,7 +49,7 @@ Runtime tools, called rather than bundled:
 | `Ctrl+1` to `Ctrl+6` | Timeline, tracks, transcript, media, stream, images |
 | `Ctrl+Comma` | Preferences |
 
-Everything else is in [docs/MANUAL.md](docs/MANUAL.md).
+Everything else is in [MANUAL.md](MANUAL.md).
 
 ## Command line
 
@@ -69,13 +69,17 @@ and on demand.
 
 ## Documentation
 
-- [docs/WHATS_NEW.md](docs/WHATS_NEW.md): what changed in this release, for the person using it
-- [docs/MANUAL.md](docs/MANUAL.md): every view and key
-- [docs/SETTINGS.md](docs/SETTINGS.md): which file holds what
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): design, layers, and why
-- [docs/TODO.md](docs/TODO.md): everything still open
+- [WHATS_NEW.md](WHATS_NEW.md): what changed in this release, for the person using it
+- [MANUAL.md](MANUAL.md): every view and key
+- [SETTINGS.md](SETTINGS.md): which file holds what
+- [ARCHITECTURE.md](ARCHITECTURE.md): design, layers, and why
+- [TODO.md](TODO.md): everything still open
 - [CHANGELOG.md](CHANGELOG.md): every change, by version
 
 ## Licence
 
-Not yet chosen. Until a `LICENSE` file is added, all rights are reserved.
+MIT; see [LICENSE](../LICENSE). Anyone may use, change and ship the code.
+
+The tools it calls keep their own licences. libmpv is GPL unless built with
+`-Dgpl=false`, and ffmpeg is LGPL or GPL depending on the build. That only
+matters to someone who bundles those libraries with a binary release.

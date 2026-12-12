@@ -35,4 +35,4 @@ Autosave now writes `project.autosave.json` beside your project. Your last delib
 
 - The manual said `Ctrl+5` was a record view. It is the stream view.
 
-Full list: [CHANGELOG.md](../CHANGELOG.md)
+Full list: [CHANGELOG.md](CHANGELOG.md)
