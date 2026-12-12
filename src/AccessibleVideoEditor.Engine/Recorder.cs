@@ -1,7 +1,7 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using AccessibleVideoEditor.Core.Model;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Vision;
 
 namespace AccessibleVideoEditor.Engine;
@@ -17,8 +17,10 @@ namespace AccessibleVideoEditor.Engine;
 /// opens the device, so it happens when you press record - not when you arm a
 /// track, and never as a side effect of looking at a list.
 /// </summary>
-public sealed partial class Recorder(string ffmpegPath = "ffmpeg")
+public sealed partial class Recorder(string ffmpegPath = "ffmpeg", IProcessRunner? runner = null)
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     /// <summary>
     /// A one second capture, measured. This is the check that stops an hour of
     /// footage from a muted microphone: it is cheap, it happens every time, and
@@ -54,17 +56,7 @@ public sealed partial class Recorder(string ffmpegPath = "ffmpeg")
             ? CameraArguments(device.Id, microphoneId, outputPath, channel)
             : MicrophoneArguments(device.Id, outputPath, channel);
 
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
-
-        foreach (var argument in arguments) info.ArgumentList.Add(argument);
-
-        var process = Process.Start(info)
-                      ?? throw new InvalidOperationException("Could not start ffmpeg.");
+        var process = _runner.Start(new ProcessRequest(ffmpegPath, arguments) { RedirectInput = true });
 
         return new RecordingSession(process, outputPath);
     }
@@ -199,25 +191,16 @@ public sealed partial class Recorder(string ffmpegPath = "ffmpeg")
         IReadOnlyList<string> arguments,
         CancellationToken ct)
     {
-        var info = new ProcessStartInfo(ffmpegPath)
-        {
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
-
-        foreach (var argument in arguments) info.ArgumentList.Add(argument);
-
         try
         {
-            using var process = Process.Start(info);
-            if (process is null) return (string.Empty, "ffmpeg would not start");
-
-            var stderr = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-            await process.WaitForExitAsync(ct).ConfigureAwait(false);
+            var result = await _runner.RunAsync(new ProcessRequest(ffmpegPath, arguments), ct)
+                .ConfigureAwait(false);
 
             // ffmpeg writes its measurements to stderr, and exits non-zero for
             // a device it could not open - which is the case worth reporting.
-            return process.ExitCode == 0 ? (stderr, null) : (stderr, FirstError(stderr));
+            return result.Succeeded
+                ? (result.StandardError, null)
+                : (result.StandardError, FirstError(result.StandardError));
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -253,8 +236,15 @@ public sealed record SignalCheck(bool Ok, bool IsWarning, string Message, double
 }
 
 /// <summary>A capture in progress.</summary>
-public sealed class RecordingSession(Process process, string outputPath)
+public sealed class RecordingSession(IRunningProcess process, string outputPath)
 {
+    // ffmpeg blocks once an unread pipe fills, and a long take with a steady
+    // trickle of warnings would get there. Nothing here wants the output, but
+    // somebody has to read it.
+    private readonly Task _drain = Task.WhenAll(
+        Task.Run(() => process.StandardError.ReadToEndAsync()),
+        Task.Run(() => process.StandardOutput.CopyToAsync(Stream.Null)));
+
     public string OutputPath { get; } = outputPath;
 
     public bool IsRunning => !process.HasExited;
@@ -287,7 +277,7 @@ public sealed class RecordingSession(Process process, string outputPath)
         }
         catch (OperationCanceledException)
         {
-            process.Kill(entireProcessTree: true);
+            process.Kill();
         }
 
         return File.Exists(OutputPath) ? OutputPath : null;

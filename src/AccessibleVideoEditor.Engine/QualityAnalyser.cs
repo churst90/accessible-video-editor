@@ -1,6 +1,6 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Engine;
 
@@ -15,8 +15,10 @@ namespace AccessibleVideoEditor.Engine;
 /// The measuring is ffmpeg's; the judgement is here, and it is pure so it can
 /// be tested against known numbers.
 /// </summary>
-public sealed partial class QualityAnalyser(string ffmpegPath = "ffmpeg")
+public sealed partial class QualityAnalyser(string ffmpegPath = "ffmpeg", IProcessRunner? runner = null)
 {
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+
     public async Task<QualityReport> AnalyseAsync(
         string path,
         double atSeconds = 0,
@@ -176,21 +178,18 @@ public sealed partial class QualityAnalyser(string ffmpegPath = "ffmpeg")
 
     private async Task<string> RunAsync(IReadOnlyList<string> arguments, CancellationToken ct)
     {
-        var info = new ProcessStartInfo(ffmpegPath)
+        var result = await _runner.RunAsync(new ProcessRequest(ffmpegPath, arguments), ct).ConfigureAwait(false);
+
+        // A file ffmpeg could not read leaves no measurements, and reading that
+        // as "no findings" would report a missing file as looking fine.
+        if (!result.Succeeded)
         {
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-        };
+            var detail = result.StandardError.Split('\n').LastOrDefault(line => line.Trim().Length > 0)?.Trim();
+            throw new InvalidOperationException($"ffmpeg could not measure it: {detail ?? "no detail"}");
+        }
 
-        foreach (var argument in arguments) info.ArgumentList.Add(argument);
-
-        using var process = Process.Start(info)
-                            ?? throw new InvalidOperationException("Could not start ffmpeg.");
-
-        var stderr = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
-        await process.WaitForExitAsync(ct).ConfigureAwait(false);
-
-        return stderr;
+        // The measurements are on stderr, not stdout.
+        return result.StandardError;
     }
 
     private static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);

@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using System.Globalization;
+using AccessibleVideoEditor.Core.Platform;
 using AccessibleVideoEditor.Core.Streaming;
 
 namespace AccessibleVideoEditor.Engine;
@@ -10,9 +10,10 @@ namespace AccessibleVideoEditor.Engine;
 /// the strictest of them - see <see cref="EncoderSettings.ForTargets"/>.
 /// <c>onfail=ignore</c> keeps the others alive when one drops.
 /// </summary>
-public sealed class StreamEncoder(string ffmpegPath = "ffmpeg")
+public sealed class StreamEncoder(string ffmpegPath = "ffmpeg", IProcessRunner? runner = null)
 {
-    private Process? _process;
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+    private IRunningProcess? _process;
 
     public bool IsRunning => _process is { HasExited: false };
 
@@ -118,17 +119,11 @@ public sealed class StreamEncoder(string ffmpegPath = "ffmpeg")
     {
         if (IsRunning) return "already streaming";
 
-        var info = new ProcessStartInfo(ffmpegPath) { RedirectStandardError = true };
-
-        foreach (var argument in BuildArguments(setup, scene, settings, devices))
-        {
-            info.ArgumentList.Add(argument);
-        }
+        var request = new ProcessRequest(ffmpegPath, BuildArguments(setup, scene, settings, devices));
 
         try
         {
-            _process = Process.Start(info);
-            if (_process is null) return "could not start the encoder";
+            _process = _runner.Start(request);
 
             // A failure to connect happens in the first second or two, so a
             // short wait here turns "it silently never started" into a spoken
@@ -173,8 +168,8 @@ public sealed class StreamEncoder(string ffmpegPath = "ffmpeg")
 
         try
         {
-            _process.Kill(entireProcessTree: true);
-            _process.WaitForExit(3000);
+            _process.Kill();
+            _process.WaitForExit(TimeSpan.FromSeconds(3));
         }
         catch (Exception)
         {
@@ -187,7 +182,7 @@ public sealed class StreamEncoder(string ffmpegPath = "ffmpeg")
         return "stopped streaming";
     }
 
-    private async Task WatchAsync(Process process)
+    private async Task WatchAsync(IRunningProcess process)
     {
         try
         {

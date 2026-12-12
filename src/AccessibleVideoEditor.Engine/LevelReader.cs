@@ -1,4 +1,4 @@
-using System.Diagnostics;
+using AccessibleVideoEditor.Core.Platform;
 
 namespace AccessibleVideoEditor.Engine;
 
@@ -13,9 +13,10 @@ namespace AccessibleVideoEditor.Engine;
 /// <b>This opens the microphone.</b> It runs only while monitoring is switched
 /// on, and stops the moment it is switched off.
 /// </summary>
-public sealed class LevelReader : IDisposable
+public sealed class LevelReader(IProcessRunner? runner = null) : IDisposable
 {
-    private Process? _process;
+    private readonly IProcessRunner _runner = runner ?? SystemProcessRunner.Default;
+    private IRunningProcess? _process;
     private CancellationTokenSource? _stop;
 
     /// <summary>Roughly twenty readings a second: fast enough to follow speech.</summary>
@@ -35,23 +36,20 @@ public sealed class LevelReader : IDisposable
         var stop = new CancellationTokenSource();
         _stop = stop;
 
-        var info = new ProcessStartInfo("parec")
-        {
-            ArgumentList =
-            {
-                "--device", sourceId,
-                "--rate", SampleRate.ToString(),
-                "--channels", "1",
-                "--format", "s16le",
-                "--latency-msec", "20",
-            },
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
+        var request = new ProcessRequest("parec",
+        [
+            "--device", sourceId,
+            "--rate", SampleRate.ToString(),
+            "--channels", "1",
+            "--format", "s16le",
+            "--latency-msec", "20",
+        ]);
+
+        IRunningProcess process;
 
         try
         {
-            _process = Process.Start(info);
+            process = _runner.Start(request);
         }
         catch (Exception exception)
         {
@@ -59,18 +57,14 @@ public sealed class LevelReader : IDisposable
             return;
         }
 
-        if (_process is null)
-        {
-            onError("parec would not start");
-            return;
-        }
+        _process = process;
 
-        _ = Task.Run(() => ReadLoop(_process, onLevel, stop.Token), stop.Token);
+        _ = Task.Run(() => ReadLoop(process, onLevel, stop.Token), stop.Token);
     }
 
-    private static void ReadLoop(Process process, Action<double> onLevel, CancellationToken ct)
+    private static void ReadLoop(IRunningProcess process, Action<double> onLevel, CancellationToken ct)
     {
-        var stream = process.StandardOutput.BaseStream;
+        var stream = process.StandardOutput;
         var buffer = new byte[WindowSamples * 2];
 
         while (!ct.IsCancellationRequested && !process.HasExited)
@@ -120,7 +114,7 @@ public sealed class LevelReader : IDisposable
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill();
             }
             catch (InvalidOperationException)
             {
