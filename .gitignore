@@ -7,3 +7,5 @@ obj/
 
 # Harness temp files
 .claude/settings.local.json.tmp.*
+StrykerOutput/
+TestResults/
