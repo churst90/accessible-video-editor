@@ -5,7 +5,7 @@ there will be one.**
 
 The last time a toolkit was chosen without asking it first, Orca could not see
 an Avalonia window at all - not even its title - and three weeks of front end
-went in the bin. `docs/CLIENTS.md` records the rule that came out of that:
+went in the bin. `docs/ARCHITECTURE.md` ("Other platforms") records the rule that came out of that:
 *spike first, always.*
 
 ---
@@ -94,11 +94,11 @@ of them passing proves nothing about the other.
 
 ## Recording the result
 
-Write what happened at the top of `docs/CLIENTS.md`, including the versions of
+Write what happened in the "Other platforms" section of `docs/ARCHITECTURE.md`, including the versions of
 NVDA and JAWS. A spike whose result lives only in someone's memory has to be run
 again.
 
-- **Both read it** → build the head, in the order `CLIENTS.md` gives: key
+- **Both read it** → build the head, in the order that section gives: key
   router, then timeline, tracks, transcript, bin, stream, image.
 - **Neither reads it** → the answer is native Win32/UIA or WinUI, and this cost
   a day rather than a month.

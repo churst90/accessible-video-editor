@@ -1,142 +1,59 @@
 # Settings
 
-There are three places a setting can live, and which one it belongs in is
-decided by a single question:
+Which file holds what. Rule: if the setting should travel with the project to another computer it is a project setting; if it describes you or this machine it is an application setting; if it is a password it is a secret.
 
-> If you copied this project to another computer, should the setting go with it?
+Linux-specific paths (for the planned Windows head): `XDG_CONFIG_HOME` and `~/.config`, `~/.local/share/videoedit`, and `~/voice/venv`.
 
-- **Yes** → it is a **project setting**. It describes the video.
-- **No** → it is an **application setting**. It describes you and this machine.
-- **Never** → it is a **secret**. It describes nothing; it is a password.
+## Files
 
-A canvas size travels with the project. Your microphone does not. Your stream
-key must not.
-
----
-
-## Where they are
-
-| | File | Contains |
-|---|---|---|
-| Project | inside the project | everything that describes the video |
-| Application | `~/.config/video/settings.json` | you, this machine, and what new projects start from |
-| Secrets | `~/.config/video/secrets.json` | stream keys and access tokens, owner-readable only |
-
-`XDG_CONFIG_HOME` is honoured if it is set.
-
-**`Ctrl+,` edits the application settings** without opening the file. Everything
-except the secrets: those are set in the streamer view and are never read back
-anywhere, which a settings window that could show them would undo.
-
-A project folder also holds **`project.autosave.json`** — the quiet save, beside
-the project rather than over it, so `project.json` stays the state you last
-chose. It is deleted on every explicit save, and offered on open when it is
-newer. See the manual's section 11.
-
-### Why secrets are a separate file
-
-Three practical reasons, not one theoretical one:
-
-1. It can be given **owner-only permissions**. The settings file does not need
-   them and would lose them the first time anything rewrote it.
-2. Settings can be **copied, shared, or pasted into a bug report**. A stream key
-   lets anyone broadcast as you. Those two facts cannot share a file.
-3. Backing up your configuration and backing up your credentials are different
-   decisions. One file forces them to be the same decision.
-
-**Nothing in the secret store is ever spoken, shown in the status line, or
-written to a log.** Only *whether* something is set — `Shift+K` in the streamer
-view reads back *"saved: twitch stream key, youtube api key"* and never a value.
-
----
-
-## Application settings **[built]**
-
-### Who you are
-
-| Setting | Why it is here |
+| File | Holds |
 |---|---|
-| `DisplayName` | So your name can be picked out of chat. Not an account name — people rarely get called by their login |
+| `<project>/project.json` | The project: segments, tracks, project settings. Canonical. |
+| `<project>/project.autosave.json` | Quiet recovery save, beside `project.json`. Deleted on every explicit save; offered on open when newer. |
+| `<project>/edit.md` | Text export written on every save; reads back in with element ids intact. |
+| `<project>/media/`, `work/`, `out/` | Imported footage; transcripts and segment cache (`work/cache/<quality>`); renders and `captions.srt`. |
+| `~/.config/video/settings.json` | Application settings. `$XDG_CONFIG_HOME/video/` if set. |
+| `~/.config/video/secrets.json` | Stream keys and tokens. Owner-readable only. |
+| `~/.local/share/videoedit/recordings/` | Recorded takes. |
+| `~/.local/share/videoedit/demo/take1.mkv` | Generated demo file with a tone that steps every eight seconds. |
+| `~/voice/venv/bin/python` | Default Whisper interpreter, used when `WhisperPython` is empty. |
+| Cache directory | `Tools.CacheDirectory`; empty means beside each project. |
 
-### What a new project starts from
+`Ctrl+,` edits application settings except secrets. Secrets are set only in the Stream view (`K`); `Shift+K` reads back which are saved, never values. Nothing in the secret store is spoken, shown or logged. Keeping secrets in a separate file allows owner-only permissions and lets `settings.json` be shared or pasted into a bug report.
 
-`Defaults` is a whole `ProjectSettings`. It is the exception that proves the
-rule: these *are* project settings, kept here so that "I always work at 30
-frames per second" is said once rather than on every project.
+## Application settings (`settings.json`)
 
-Canvas size, frame rate, span padding, jump-cut length, still duration, Ken
-Burns, loudness targets — all of it.
-
-### How the application behaves
-
-| Setting | Default |
+| Setting | Does |
 |---|---|
-| `Verbosity` | terse |
-| `Earcons` | on |
-| `FollowPlayback` | on |
-| `ChatSpeaking` | mentions, first-timers, questions, events |
-| `SpeakEveryChatMessage` | off |
-| `ChatBurst` / `ChatBurstWindow` | 6 messages in 4 seconds |
-| `OutputDirectory` | where renders go when nothing else is said |
+| `DisplayName` | Picks your name out of chat. Not an account name. |
+| `Defaults` | A whole `ProjectSettings` applied to new projects: canvas size, frame rate, span padding, jump-cut length, still duration, Ken Burns, snapping, ripple, scrub, loudness targets. |
+| `Behaviour.Verbosity` | Speech amount. Default terse. |
+| `Behaviour.Earcons` | Sound cues. Default on. |
+| `Behaviour.FollowPlayback` | Cursor follows playback. Default on. |
+| `Behaviour.AutosaveMinutes` | Autosave interval. Default 3; 0 is off. |
+| `ChatSpeaking` | What chat is spoken: mentions, first-timers, questions, events. |
+| `SpeakEveryChatMessage` | Default off. |
+| `ChatBurst` / `ChatBurstWindow` | Above this many messages in this window chat becomes a count. Default 6 in 4 seconds. |
+| `OutputDirectory` | Where renders go when nothing else is said. |
+| `Devices` | Camera, microphone, monitoring output, input channel. A track armed with no input uses these and says "from preferences". |
+| `Streaming` | Destinations without keys, Twitch channel, YouTube and Facebook live video ids (expected to change per broadcast; the prompt pre-fills the last), connect chat on open, broadcast size and frame rate. |
+| `Tools` | Paths to `ffmpeg`, `ffprobe`, `claude`, `WhisperPython`, `CacheDirectory`. |
+| `Recent` | Recently opened projects, newest first. |
 
-The chat burst numbers are adjustable because **how much speech is too much is
-genuinely personal**, and a rate limit somebody else chose is one they will turn
-off.
+## Secrets (`secrets.json`)
 
-### Devices
-
-Camera, microphone, monitoring output, and the input channel on an interface.
-All of this describes the hardware in front of you, not the video you are
-making — the Focusrite case is exactly why it is per-machine.
-
-### Streaming
-
-Destinations (**without their keys**), the Twitch channel, the YouTube and
-Facebook live video ids, whether chat connects when the view opens, and the
-broadcast size and frame rate.
-
-The live video ids are remembered but expected to be replaced — they change for
-every broadcast, and the prompt is pre-filled with the last one rather than
-pretending it is permanent.
-
-### Where the tools are
-
-`ffmpeg`, `ffprobe`, `claude`, the Whisper virtual environment, and the cache
-directory. Machine-specific by definition.
-
----
-
-## Secrets **[built]**
-
-| Name | What it unlocks |
+| Name | Unlocks |
 |---|---|
-| `stream-key.Twitch` / `.YouTube` / `.Facebook` / `.Custom` | Broadcasting to that service |
-| `twitch.token` | Sending in Twitch chat, and moderating |
-| `twitch.clientId` | Required alongside the token by Twitch's API |
-| `youtube.apiKey` | **Reading** a public YouTube live chat |
-| `youtube.oauth` | Posting, deleting and banning on YouTube |
+| `stream-key.Twitch`, `.YouTube`, `.Facebook`, `.Custom` | Broadcasting to that service |
+| `twitch.token` | Sending in Twitch chat, moderating |
+| `twitch.clientId` | Required with the token by Twitch's API |
+| `youtube.apiKey` | Reading a public YouTube live chat |
+| `youtube.oauth` | Posting, deleting, banning on YouTube |
 | `facebook.token` | Reading and moderating Facebook live comments |
-
-Note the split on YouTube: an **API key alone gets you a working chat pane**,
-which is far less to set up than the OAuth application that posting needs. The
-two are kept separate so the easy half is available immediately.
-
----
 
 ## Failure behaviour
 
-- A **missing** settings file is normal. Defaults, no complaint.
-- A **broken** settings file gives defaults and says so. Refusing to start over
-  a stray comma is a worse outcome than starting fresh.
-- An **unreadable** secrets file means no secrets, not a failure to start —
-  everything that needs one already says what it is missing.
-
----
-
-## Still to sketch
-
-A settings **view**, so all of the above is editable inside the application
-rather than by editing JSON. The model is built and every value already has a
-sensible default; what is missing is the pane. It belongs with the image editor
-work, because both need the same thing: a list of properties that reads well and
-edits one field at a time.
+- Missing settings file: defaults, no complaint.
+- Broken settings file: defaults, and it says so.
+- Unreadable secrets file: no secrets; whatever needs one says what is missing.
+- Preferences corrects unusable values on save and says so aloud.

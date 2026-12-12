@@ -19,7 +19,7 @@ namespace AccessibleVideoEditor.Core.Settings;
 /// </list>
 ///
 /// Both are pure functions over <see cref="AppSettings"/>, so the WPF head gets
-/// them unchanged - see docs/CLIENTS.md.
+/// them unchanged - see docs/ARCHITECTURE.md, "Other platforms".
 /// </summary>
 public static class Preferences
 {

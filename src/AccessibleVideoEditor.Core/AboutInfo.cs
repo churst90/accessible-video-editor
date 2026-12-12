@@ -13,7 +13,7 @@ public static class AboutInfo
     /// <summary>
     /// The minor number is the highest phase built, so the version says how far
     /// through the roadmap this is rather than being a number that goes up.
-    /// It stays below 1.0 until the criteria in ROADMAP.md are met - the
+    /// It stays below 1.0 until the criteria in docs/TODO.md are met - the
     /// deciding one being that a whole video has been cut and published with it.
     /// </summary>
     public const string Version = "0.17.0";

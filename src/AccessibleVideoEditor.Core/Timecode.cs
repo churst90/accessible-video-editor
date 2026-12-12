@@ -5,7 +5,7 @@ namespace AccessibleVideoEditor.Core;
 /// <summary>
 /// Time is <c>double</c> seconds throughout the model, matching what ffmpeg
 /// accepts and what the Whisper transcripts already produce. Frame-rational
-/// time would be more correct at boundaries; see ARCHITECTURE.md for why that
+/// time would be more correct at boundaries; see docs/ARCHITECTURE.md for why that
 /// trade was made and what it costs.
 /// </summary>
 public static class Timecode

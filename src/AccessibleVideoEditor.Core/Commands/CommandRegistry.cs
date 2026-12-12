@@ -219,7 +219,7 @@ public static class CommandRegistry
         // listed: EditOperations has no verb for either, and moving a spine
         // element to another track means turning it into an overlay item, which
         // is a decision rather than a keystroke. Alt+Left/Right and Alt+Up/Down
-        // are held for them. See ROADMAP.md, "Ongoing".
+        // are held for them. See docs/TODO.md, "Editing".
         new("edit.trimHead", "Trim head to cursor", "Alt+BracketLeft", CommandGroup.Editing, KeyOrigin.Invented),
         new("edit.trimTail", "Trim tail to cursor", "Alt+BracketRight", CommandGroup.Editing, KeyOrigin.Invented),
         new("transcript.delete", "Delete this segment", "Ctrl+Shift+K", CommandGroup.Editing, KeyOrigin.CodeEditor,
@@ -375,7 +375,7 @@ public static class CommandRegistry
         // but nothing records or runs one yet, and a registry entry is a promise
         // that a key does something: it feeds F1, the palette and the keymap, so
         // an entry with no handler is a key that lies. Ctrl+Alt+K and
-        // Ctrl+Alt+Shift+K are held for it. See ROADMAP.md, "Ongoing".
+        // Ctrl+Alt+Shift+K are held for it. See docs/TODO.md, "Editing".
 
         // ---- markers -------------------------------------------------------
         new("marker.remove", "Remove the marker here", "Shift+M", CommandGroup.Editing,
