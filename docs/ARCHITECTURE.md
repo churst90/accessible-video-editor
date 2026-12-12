@@ -166,34 +166,35 @@ Findings from a code review, each checked against the code.
 1. **No application layer.**
    - Commands are a `Dictionary<string, Action>` of closures registered in
      `MainWindow.Commands.cs` (`RegisterActions`).
-   - Key dispatch is a switch on Gdk key constants in `MainWindow.Keys.cs`.
+   - Each view still has its own key switch in `MainWindow.Keys.cs`, though
+     Control and Alt chords and the fallback now resolve through `KeyMap`.
    - Navigation logic such as `JumpEditPoint` and the announcement wording are
-     in Gtk (about 270 `Announce` call sites). A WPF client would redo all of
+     in Gtk (about 285 `Announce` call sites). A WPF client would redo all of
      it.
    - Direction: an `AccessibleVideoEditor.App` project with an `EditorSession`
      owning `EditSession`, `Workspace`, cursor, clipboard, dirty flag and
      autosave policy, exposing `Execute(commandId)` returning announcement,
-     refresh flags and prompt requests. Add a UI-neutral `KeyGesture`/`KeyMap`
-     resolver and a narrator that builds announcement text.
-2. **No process abstraction.** `Process.Start` or `ProcessStartInfo` appears in
-   13 Engine and Vision files (ffmpeg, ffprobe, claude CLI, parec, Whisper).
-   Direction: `IProcessRunner` with canned-output fakes. This is why Engine
-   coverage is 44%.
-3. **GTK news up concrete services.** `PreviewPlayer`, `FfmpegRenderEngine`,
+     refresh flags and prompt requests, and a narrator that builds
+     announcement text.
+2. **GTK news up concrete services.** `PreviewPlayer`, `FfmpegRenderEngine`,
    `FrameDescriber`, `ShotDescriber`, `FfmpegProbe` are constructed directly.
    `IRenderEngine` and `IPreviewPlayer` exist, but `PreviewPlayer` does not yet
    implement `IPreviewPlayer`, and the other three have no interface.
-4. **Threading and timers are raw GLib.** `Task.Run` plus
-   `GLib.Functions.IdleAdd`, and `TimeoutAdd` for timers. Direction:
-   `IUiDispatcher`, `IClock`/`ITimer`.
-5. **Core touches the filesystem and XDG paths directly**: `AppSettings`,
-   `SecretStore` (`File.SetUnixFileMode`), `ProjectJson`, `RecoveryFile`.
-   Direction: `IAppPaths` per platform.
-6. **No schema migration chain.** `project.json` has `SchemaVersion` 1 and
-   rejects newer files, but nothing upgrades older ones. Direction: migrations,
-   and a golden v1 fixture before the first schema change.
-7. **`IAnnouncer` is the right seam** for Windows and macOS (`Say` with
+3. **Threading and timers are raw GLib.** `Task.Run` plus
+   `GLib.Functions.IdleAdd`, and `TimeoutAdd` for timers, 18 call sites.
+   Direction: `IUiDispatcher`, `IClock`/`ITimer`.
+4. **`IAnnouncer` is the right seam** for Windows and macOS (`Say` with
    priority, `Earcon`), but lacks `Stop`/`Interrupt`.
+
+Done since the review:
+- `IProcessRunner` is behind every program launched: ffmpeg, ffprobe,
+  Whisper, winget, `parec` and `claude`. `FakeProcessRunner` stands in for
+  them in tests.
+- `IAppPaths` is the one place that knows XDG or `%APPDATA%`.
+- `ProjectMigrations` upgrades older `project.json` files step by step, with a
+  golden v1 fixture.
+- `KeyMap` resolves a `KeyGesture` in a view to a command, with no GTK in it.
+- `MediaPaths` is the one place a source's file is found.
 
 Target layering:
 
@@ -202,6 +203,48 @@ Target layering:
     - Services: Engine, Playback, Audio, Vision, all through `IProcessRunner`
       - Core: pure, with `IAppPaths`
 - Speech holds `IAnnouncer`, used by the front ends and App.
+
+## What in Gtk is generic
+
+The Gtk project is about 11,000 lines. Roughly 4,000 of them are behaviour a
+second head would otherwise write again. The rest is genuinely toolkit work.
+
+- **Behaviour with almost no toolkit calls.** These move to App nearly as
+  they stand, once the seams below exist.
+  - `MainWindow.Library.cs`: subclips, groups, multicam, effects, sound
+    advice, automation, export presets. No GTK calls at all.
+  - `MainWindow.Playback.cs`: transport, shuttle, audition, scrub, missing
+    media before play.
+  - `MainWindow.Commands.cs`: the command table itself, id to handler.
+  - `MainWindow.ImageCommands.cs` and `MainWindow.Shots.cs`.
+  - Most of `MainWindow.Project.cs`: new, open, save, recent, autosave,
+    recovery, the dirty flag and asking before discarding work.
+  - Most of `MainWindow.Media.cs` and `MainWindow.Capture.cs`: import,
+    transcribe, relink, quality, the recording state machine and takes.
+  - The caret-to-segment mapping and caption commit in
+    `MainWindow.Transcript.cs`.
+  - Every announcement sentence, which becomes the narrator.
+  - The view key switches in `MainWindow.Keys.cs`, which become `KeyMap`
+    entries with handlers.
+- **Seams needed to move them.**
+  - `IUiDispatcher` for the 18 `IdleAdd` and `TimeoutAdd` sites, with
+    `IClock` and `ITimer` for the playback tick, meter tick, autosave,
+    start-up check and palette delay.
+  - `IPrompter`: choose from a list, ask for text, confirm, choose a file,
+    choose a folder. Every chooser in Library and Media is one of these five.
+  - `IAnnouncer`, which exists.
+  - `IPreviewPlayer`, which exists; `PreviewPlayer` has to implement it.
+  - Refresh flags: a command says which views changed, and the head redraws
+    them.
+- **Toolkit work, which stays in each head.**
+  - The window, panes and menu bar. `Menus.cs` builds menus from registry
+    ids; the table is generic, `Gio.Menu` is not.
+  - `TimelineCanvas` drawing and its accessible tree, and `Theme`.
+  - Widget layout in `CardEditor`, `ImageView`, `StreamView`,
+    `MainWindow.Dialogs.cs`, `MainWindow.Preferences.cs`. Their models are
+    already in Core.
+  - `GtkAnnouncer`, `KeyEvents` (Gdk key to `KeyGesture`) and
+    `ViewfinderSession`'s timer glue.
 
 ## Other platforms
 
