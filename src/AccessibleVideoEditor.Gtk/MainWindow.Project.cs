@@ -677,6 +677,8 @@ public sealed partial class MainWindow
         Action("track.pan", SetTrackPan);
 
         Action("edit.speed", SetSpeed);
+        Action("colour.advise", AdviseOnColour);
+        Action("colour.set", TypeColour);
         Action("edit.insertHole", InsertHole);
         Action("speech.verbosity", CycleVerbosity);
 
@@ -1031,6 +1033,116 @@ public sealed partial class MainWindow
 
             Apply("speed", p => EditOperations.SetSpeed(p, _cursor.ProgrammeTime, speed));
         });
+
+    /// <summary>
+    /// Measures the picture under the cursor through whatever correction it
+    /// already has, and offers the correction that would fix what is off. The
+    /// measuring takes a second or two, so the segment is remembered and the
+    /// advice is not applied to whatever the cursor has moved on to since.
+    /// </summary>
+    private void AdviseOnColour()
+    {
+        if (_measuring)
+        {
+            Announce("still measuring", urgent: true);
+            return;
+        }
+
+        _ = AdviseOnColourAsync();
+    }
+
+    private async Task AdviseOnColourAsync()
+    {
+        var at = _cursor.ProgrammeTime;
+
+        if (_session.Map.Locate(at) is not { Media: { } media } placed)
+        {
+            Announce("no footage under the cursor to correct", urgent: true);
+            return;
+        }
+
+        if (Project.SourceOf(media.Source) is not { } source)
+        {
+            Announce("that segment's source is missing", urgent: true);
+            return;
+        }
+
+        Announce("measuring the picture", urgent: true);
+
+        QualityReport report;
+        _measuring = true;
+
+        try
+        {
+            report = await new QualityAnalyser()
+                .AnalyseAsync(ResolvePath(source), media.In, Math.Max(1, Math.Min(10, placed.Duration)),
+                    pictureFilter: ColourFilters.Build(placed.Element.Colour))
+                .ConfigureAwait(true);
+        }
+        catch (Exception exception)
+        {
+            Announce($"could not measure it. {exception.Message}", urgent: true);
+            return;
+        }
+        finally
+        {
+            _measuring = false;
+        }
+
+        var adjustment = ColourFilters.Suggest(report);
+        var result = ColourFilters.Combine(placed.Element.Colour, adjustment);
+        var advice = ColourFilters.Advise(report, adjustment, result, placed.Element.Colour);
+
+        if (report.Brightness is null || adjustment.IsNeutral || result == (placed.Element.Colour ?? ColourCorrection.None))
+        {
+            Announce(advice, urgent: true);
+            return;
+        }
+
+        ChooseFromList(advice, ["Apply this correction", "Leave as it is"], choice =>
+        {
+            if (choice != 0)
+            {
+                Announce("left as it was", urgent: true);
+                return;
+            }
+
+            if (_session.Map.Locate(at)?.Element.Id != placed.Element.Id)
+            {
+                Announce("the timeline changed while measuring, nothing applied", urgent: true);
+                return;
+            }
+
+            Apply("colour", p => EditOperations.SetColour(p, at, result));
+        });
+    }
+
+    /// <summary>The correction in words, starting from what it is now, so it is edited rather than retyped.</summary>
+    private void TypeColour()
+    {
+        var at = _cursor.ProgrammeTime;
+
+        if (_session.Map.Locate(at) is not { Media: not null } placed)
+        {
+            Announce("no footage under the cursor to correct", urgent: true);
+            return;
+        }
+
+        var current = placed.Element.Colour ?? ColourCorrection.None;
+        var initial = current.IsNeutral ? string.Empty : current.Describe();
+
+        Prompt("Colour correction, like exposure up 1", initial, "Set", text =>
+        {
+            if (ColourCorrection.Parse(text) is not { } colour)
+            {
+                Announce($"\"{text}\" is not a colour correction. Say for example exposure up 1, "
+                         + "warmer 20, saturation 110, or none", urgent: true);
+                return;
+            }
+
+            Apply("colour", p => EditOperations.SetColour(p, at, colour));
+        });
+    }
 
     private void InsertHole() =>
         Prompt("What is missing here", string.Empty, "Insert", note =>

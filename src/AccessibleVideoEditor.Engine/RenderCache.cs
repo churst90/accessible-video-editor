@@ -17,44 +17,27 @@ public sealed class RenderCache(string directory)
 {
     public string Directory { get; } = directory;
 
+    /// <summary>
+    /// The hash of the ffmpeg command that renders this segment, so anything
+    /// that changes the command - a fade, a speed, an effect, a colour, and
+    /// whatever is added next - changes the key without being listed here.
+    /// Listing fields by hand left fades, speed and effects out, and a changed
+    /// fade rendered the old one from the cache. The command has no timeline
+    /// position in it, so reordering still costs nothing. The source file's
+    /// size and time are added, so a file recorded over in place is not reused.
+    /// </summary>
     public string KeyFor(Project project, PlacedElement placed, RenderQuality quality)
     {
+        var source = placed.Media is { } media ? project.SourceOf(media.Source) : null;
+        var sourcePath = source is null ? string.Empty : MediaPaths.Resolve(project, source);
+
         var builder = new StringBuilder();
-        builder.Append(quality).Append('|');
-        builder.Append(project.Settings.CanvasWidth).Append('x').Append(project.Settings.CanvasHeight);
-        builder.Append('@').Append(project.Settings.Fps).Append('|');
+        builder.AppendJoin('\u001f', SegmentFilters.Build(project, placed, quality, sourcePath, "-"));
 
-        if (placed.Media is { } media)
+        if (sourcePath.Length > 0 && File.Exists(sourcePath))
         {
-            var source = project.SourceOf(media.Source);
-            builder.Append(source?.Path ?? media.Source.ToString()).Append('|');
-            builder.Append(media.In.ToString("0.####")).Append('|');
-            builder.Append(media.Out.ToString("0.####")).Append('|');
-        }
-
-        switch (placed.Element)
-        {
-            case ClipElement clip:
-                builder.Append("atrack=").Append(clip.AudioTrack)
-                       .Append(";gain=").Append(clip.GainDb)
-                       .Append(";fit=").Append(clip.Fit);
-                break;
-
-            case HoleElement hole:
-                builder.Append("hole;").Append(hole.Note);
-                break;
-
-            case PauseElement:
-                builder.Append("pause");
-                break;
-        }
-
-        // Overlays burn into the segment, so they belong in the key.
-        foreach (var overlay in project.Overlays
-                     .Where(o => o.Enabled && o.Start.Element == placed.Element.Id)
-                     .OrderBy(o => o.Id.ToString(), StringComparer.Ordinal))
-        {
-            builder.Append('|').Append(overlay.Describe());
+            var file = new FileInfo(sourcePath);
+            builder.Append('|').Append(file.Length).Append('|').Append(file.LastWriteTimeUtc.Ticks);
         }
 
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));

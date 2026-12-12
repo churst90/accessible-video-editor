@@ -73,6 +73,15 @@ public static class CommandRegistry
 
         new("review.quality", "Picture and sound quality", "F4", CommandGroup.Review, KeyOrigin.Invented,
             "Exposure, white balance, sharpness, levels, clipping for this segment."),
+        new("colour.advise", "Correct this segment's colour", "Ctrl+Alt+C", CommandGroup.Editing,
+            KeyOrigin.Invented,
+            "Measures the picture through its current correction and suggests exposure and warmth "
+            + "in words, to apply or leave. Asking again refines it.",
+            Context: CommandContext.Timeline),
+        new("colour.set", "Type this segment's colour correction", "Ctrl+Alt+Shift+C", CommandGroup.Editing,
+            KeyOrigin.Invented,
+            "For example exposure up 1, warmer 20, saturation 110. None removes it.",
+            Context: CommandContext.Timeline),
         new("review.qualityAll", "Quality across the whole project", "Shift+F4", CommandGroup.Review,
             KeyOrigin.Invented,
             "Shot matching: which takes are darker, warmer or quieter than the rest."),

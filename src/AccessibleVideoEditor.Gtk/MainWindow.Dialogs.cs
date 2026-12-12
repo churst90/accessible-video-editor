@@ -162,6 +162,15 @@ public sealed partial class MainWindow
         var list = Gtk_.ListBox.New();
         list.SelectionMode = Gtk_.SelectionMode.Single;
 
+        // The title again, in the window, as the list's label. Advice such as
+        // "take1.mkv is dark and warm. Suggest ..." is the question itself, and
+        // a title alone can be cut short or not read at all.
+        var label = Gtk_.Label.New(title);
+        label.Wrap = true;
+        label.Xalign = 0;
+        label.SetMnemonicWidget(list);
+        box.Append(label);
+
         foreach (var option in options) list.Append(Row(option));
 
         var scroller = Gtk_.ScrolledWindow.New();
@@ -182,6 +191,18 @@ public sealed partial class MainWindow
 
         list.OnRowActivated += (_, _) => Accept();
 
+        var keys = Gtk_.EventControllerKey.New();
+        keys.OnKeyPressed += (_, args) =>
+        {
+            if (args.Keyval != Gdk.Constants.KEY_Escape) return false;
+
+            dialog.Close();
+            Announce("cancelled", urgent: true);
+
+            return true;
+        };
+
+        dialog.AddController(keys);
         dialog.SetChild(box);
         dialog.Present();
 

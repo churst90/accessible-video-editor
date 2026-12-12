@@ -39,6 +39,7 @@ public static class Menus
              ("edit.disable", "win.edit.disable"), ("edit.mute", "win.edit.mute")],
             [("edit.trimHead", "win.edit.trimHead"), ("edit.trimTail", "win.edit.trimTail"),
              ("edit.speed", "win.edit.speed")],
+            [("colour.advise", "win.colour.advise"), ("colour.set", "win.colour.set")],
             [("edit.insertHole", "win.edit.insertHole"), ("edit.marker", "win.edit.marker")],
             [("select.segment", "win.select.segment"), ("select.track", "win.select.track"),
              ("select.clear", "win.select.clear")],
@@ -162,6 +163,7 @@ public static class Menus
         [("transition.set", "win.transition.set"), ("edit.fade", "win.edit.fade"),
          ("edit.duration", "win.edit.duration"), ("edit.kenBurns", "win.edit.kenBurns"),
          ("card.edit", "win.card.edit"), ("edit.marker", "win.edit.marker")],
+        [("colour.advise", "win.colour.advise"), ("colour.set", "win.colour.set")],
         [("review.describeFrame", "win.review.describeFrame"), ("review.quality", "win.review.quality")]);
 
     /// <summary>The Applications key on a source in the media bin.</summary>

@@ -18,6 +18,7 @@ All notable changes to this project are listed here. The format follows
 - `Ctrl+Alt+M` finds missing media by name anywhere under a chosen folder. Opening a project says what is missing.
 - `Shift+B` pans a track, typed and said in words.
 - `Ctrl+Alt+B` adds a music bed from the cursor to the end; `Shift+D` sets how far it ducks.
+- Colour correction per segment: exposure, warmth, saturation and contrast, said and typed in words. `Ctrl+Alt+C` measures the picture and suggests one; `Ctrl+Alt+Shift+C` types one.
 - Every external program launches through one process runner, so tests can stand in for ffmpeg.
 - Mutation-driven tests for edit verbs, clipboard, timecode, review, placement, multicam and the edit.md reader and writer. `EditOperations` 58 to 89 percent, `EdlReader` 34 to 80, `EdlWriter` 18 to 95 (1517 tests).
 
@@ -29,8 +30,11 @@ All notable changes to this project are listed here. The format follows
 
 ### Fixed
 - The render now includes b-roll, graphics, detached audio and track level, mute, solo and effects. Before, only titles, cards and the first music bed reached the file.
+- A rendered segment was reused after its fades, speed, effects, mute or volume shape changed, so the render kept the old version. The cache is now keyed on the exact filters used.
 - Track mute, solo, lock, rename and level can be undone, and mark the project unsaved.
 - Every edit marks the project unsaved.
+- Escape in a list dialog closed it silently; it now says "cancelled". The question is also written above the list, not only in the title.
+- Measuring sound or picture twice at once opened two answers over each other.
 - Save As to a new folder no longer loses media paths.
 - Cutting b-roll or a title no longer deletes the programme under it. Cut refuses a locked track.
 - Reloading `edit.md` with a mistyped time changed the open project partway. It now reads into a copy and names the bad line. A reload also kept the project folder, so relative media paths still resolve.

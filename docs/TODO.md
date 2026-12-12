@@ -64,7 +64,8 @@ Found by the mutation-testing pass and not yet fixed.
 
 ## Picture
 
-- Video colour correction: exposure, white balance, saturation, and LUTs via `lut3d`. Advise from the existing quality analyser rather than asking the editor to judge by eye. M
+- Colour correction is built per segment: exposure, warmth, saturation and contrast, with measured advice. Still to do: LUTs via `lut3d`, correction per track, and colour in preview. S each
+- Warmth correction is weak on dark footage with a strong cast: a cast of 15 on a dark clip still reads 16 after exposure up 1 and cooler 100. A tint control, green to magenta, or `colorbalance` would reach further. S
 - Stabilisation via `vidstab`. M
 
 ## Output and publishing

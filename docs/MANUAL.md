@@ -139,6 +139,8 @@ A marked range wins over the segment under the cursor. With neither, a verb says
 | `Shift+G` | Set this track's level |
 | `Shift+B` | Pan this track: centre, or left or right and a percentage, like left 30 |
 | `Shift+D` | How far the music bed here ducks under speech, in dB; 0 for none |
+| `Ctrl+Alt+C` | Measure this segment's picture and suggest a colour correction to apply or leave |
+| `Ctrl+Alt+Shift+C` | Type this segment's colour correction, like exposure up 1, warmer 20, saturation 110 |
 | `X` | Set the transition at this boundary |
 | `Shift+X` | Audition the transition |
 | `1` to `9` | Cut to that multicam angle at the cursor |
@@ -149,6 +151,8 @@ A marked range wins over the segment under the cursor. With neither, a verb says
 | `Ctrl+F` | Find |
 
 Delete is ripple here and lift on `Shift+Delete`; Premiere has them the other way round. Ripple mode and snapping are announced when changed and are not undoable. Ripple mode is not yet obeyed: every edit ripples all tracks whatever it says. Pasting onto a track of the wrong medium is refused aloud.
+
+Colour correction belongs to a segment and has four controls: exposure in stops, warmth, saturation and contrast in percent. `Ctrl+Alt+C` measures the picture through any correction it already has and suggests the whole correction, for example "take1.mkv is dark and warm. Suggest exposure up 1.25 stops, cooler 60 percent". Pressing it again after applying refines it, and it says when a correction is as far as it goes. `Ctrl+Alt+Shift+C` opens the correction in words for you to edit; "none" removes it. Both can be undone. Preview does not show colour; a draft render does.
 
 ### Playback
 

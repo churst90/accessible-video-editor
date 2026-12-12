@@ -292,6 +292,29 @@ public static class EditOperations
     }
 
     /// <summary>
+    /// Corrects the picture of the footage under the cursor. A card, hole or
+    /// pause is refused: its colours are chosen, not filmed.
+    /// </summary>
+    public static EditResult SetColour(Project project, double programmeTime, ColourCorrection colour)
+    {
+        var map = TimelineMap.Build(project);
+        if (map.Locate(programmeTime) is not { Media: not null } placed)
+        {
+            return EditResult.NoChange("no footage under the cursor to correct");
+        }
+
+        var element = placed.Element;
+        var current = element.Colour ?? ColourCorrection.None;
+        if (current == colour || (current.IsNeutral && colour.IsNeutral))
+        {
+            return EditResult.NoChange($"already {colour.Describe()}");
+        }
+
+        element.Colour = colour.IsNeutral ? null : colour;
+        return EditResult.Ok(colour.IsNeutral ? "colour correction removed" : $"colour, {colour.Describe()}");
+    }
+
+    /// <summary>
     /// Cycles the drift given to a still. Refused on moving footage, where it
     /// would mean nothing.
     /// </summary>

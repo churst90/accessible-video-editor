@@ -23,13 +23,21 @@ public sealed partial class QualityAnalyser(string ffmpegPath = "ffmpeg", IProce
         string path,
         double atSeconds = 0,
         double seconds = 2,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? pictureFilter = null)
     {
+        // Measured through the given filter, so a correction can be judged
+        // by what it produces. Back to 8 bit first, or signalstats reports
+        // the exposure filter's 16-bit values.
+        var measure = pictureFilter is null
+            ? "signalstats,metadata=mode=print"
+            : $"{pictureFilter},format=yuv420p,signalstats,metadata=mode=print";
+
         var output = await RunAsync(
         [
             "-hide_banner", "-nostats",
             "-ss", Number(atSeconds), "-t", Number(seconds), "-i", path,
-            "-vf", "signalstats,metadata=mode=print",
+            "-vf", measure,
             "-af", "astats=metadata=1:reset=0,ebur128=peak=true",
             "-f", "null", "-",
         ], ct).ConfigureAwait(false);

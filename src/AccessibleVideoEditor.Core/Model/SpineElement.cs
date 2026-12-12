@@ -133,6 +133,12 @@ public abstract class SpineElement
     public KenBurns KenBurns { get; set; } = KenBurns.None;
 
     /// <summary>
+    /// Exposure, warmth, saturation and contrast for this segment; null for
+    /// none. Meaningless on a card, a hole or a pause, and ignored there.
+    /// </summary>
+    public ColourCorrection? Colour { get; set; }
+
+    /// <summary>
     /// Playback rate. 2.0 plays twice as fast and takes half as long. Applied
     /// to media-backed elements only; a hole or a pause has an explicit length
     /// instead.

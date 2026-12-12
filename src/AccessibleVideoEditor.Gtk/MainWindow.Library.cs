@@ -363,7 +363,22 @@ public sealed partial class MainWindow
     /// Measures the sound under the cursor and suggests the effects by name, so
     /// the advice can be acted on by pressing the thing it just named.
     /// </summary>
-    private void AdviseOnSound() => _ = AdviseOnSoundAsync();
+    private void AdviseOnSound()
+    {
+        if (_measuring)
+        {
+            Announce("still measuring", urgent: true);
+            return;
+        }
+
+        _ = AdviseOnSoundAsync();
+    }
+
+    /// <summary>
+    /// One measurement at a time, for sound or picture. A second press would
+    /// otherwise start another and open its answer over the first.
+    /// </summary>
+    private bool _measuring;
 
     private async Task AdviseOnSoundAsync()
     {
@@ -384,6 +399,7 @@ public sealed partial class MainWindow
         var path = ResolvePath(source);
 
         QualityReport report;
+        _measuring = true;
 
         try
         {
@@ -395,6 +411,10 @@ public sealed partial class MainWindow
         {
             Announce($"could not measure it. {exception.Message}", urgent: true);
             return;
+        }
+        finally
+        {
+            _measuring = false;
         }
 
         var advice = AudioAdvice.ForReport(report.Loudness, report.PeakDb, null);
@@ -410,7 +430,11 @@ public sealed partial class MainWindow
             ["Apply them to this segment", "Apply them to the track", "Leave it"],
             choice =>
             {
-                if (choice > 1) return;
+                if (choice > 1)
+                {
+                    Announce("left as it was", urgent: true);
+                    return;
+                }
 
                 var chain = choice == 0
                     ? placed.Element.Effects

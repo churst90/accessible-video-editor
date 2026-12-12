@@ -113,6 +113,7 @@ public class GoldenProjectTests : IDisposable
         Assert.Equal(5, span.Words.Count);
         Assert.Equal(new Word("channel.", 2.3, 3.0), span.Words[4]);
         Assert.Equal("Welcome back!", span.Caption);
+        Assert.Equal(new ColourCorrection { Exposure = 0.5, Warmth = -20, Saturation = 110 }, span.Colour);
         Assert.Equal(0.3, span.FadeIn);
         Assert.Equal(FadeTarget.Video, span.FadeTarget);
         Assert.Equal(1.25, span.Speed);

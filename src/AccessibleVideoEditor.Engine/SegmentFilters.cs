@@ -170,6 +170,9 @@ public static class SegmentFilters
             $"fps={Number(fps)}",
         ]);
 
+        // Footage only: a card's colours are chosen, not measured.
+        if (placed.Media is not null && ColourFilters.Build(element.Colour) is { } colour) steps.Add(colour);
+
         if (Math.Abs(element.Speed - 1.0) > 0.001 && element.Speed > 0)
         {
             steps.Add($"setpts={Number(1 / element.Speed)}*PTS");
