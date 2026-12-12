@@ -1,0 +1,47 @@
+name: Mutation testing
+
+# Stryker over Core. Slow, so weekly and on demand rather than on every push.
+# The score is a signal, not a gate: thresholds.break is 0.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      mutate:
+        description: "Glob of files to mutate, e.g. **/Editing/*.cs (blank for all of Core)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  stryker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet tool restore
+
+      - name: Run Stryker
+        working-directory: tests/AccessibleVideoEditor.Core.Tests
+        env:
+          MUTATE: ${{ inputs.mutate }}
+        run: |
+          if [ -n "$MUTATE" ]; then
+            dotnet stryker --reporter html --reporter markdown --mutate "$MUTATE"
+          else
+            dotnet stryker --reporter html --reporter markdown
+          fi
+          cat StrykerOutput/*/reports/*.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: tests/AccessibleVideoEditor.Core.Tests/StrykerOutput/*/reports
