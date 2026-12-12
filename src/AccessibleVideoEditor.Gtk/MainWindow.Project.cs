@@ -95,7 +95,13 @@ public sealed partial class MainWindow
             menu.Append(System.IO.Path.GetFileName(source.Path), $"win.pickSource::{source.Id.Value}");
         }
 
-        PopUp(menu, $"{sources.Count} to choose from");
+        PopUp(menu, $"{sources.Count} to choose from", () =>
+        {
+            if (_sourcePicked is null) return;
+
+            _sourcePicked = null;
+            Announce("nothing chosen", urgent: true);
+        });
     }
 
     private System.Action<SourceId>? _sourcePicked;
@@ -920,7 +926,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void SetTrackVolume()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track) return;
+        if (FocusedTrackOrSay() is not { } track) return;
 
         Prompt(
             $"{track.Name} level in dB",
@@ -932,25 +938,35 @@ public sealed partial class MainWindow
                 if (!double.TryParse(text, System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var db))
                 {
-                    Announce("say a number of decibels, like minus 12", urgent: true);
+                    Announce($"{text} is not a level. Say a number of decibels, like -12", urgent: true);
                     return;
                 }
 
                 Apply("track level", p =>
                 {
                     var changed = p.TrackOf(track.Id)!;
+                    if (changed.Locked) return EditResult.NoChange($"{changed.Name} is locked");
                     changed.GainDb = Math.Clamp(db, -60, 12);
-                    return EditResult.Ok($"{changed.Name} at {changed.GainDb:0.#} dB");
+                    return EditResult.Ok($"{changed.Name}, {changed.GainDb:0.#} dB");
                 });
 
                 RebuildTrackRows();
             });
     }
 
+    /// <summary>The focused track, or says there is none, so a track key never ends in silence.</summary>
+    private Track? FocusedTrackOrSay()
+    {
+        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is { } track) return track;
+
+        Announce("no track focused", urgent: true);
+        return null;
+    }
+
     /// <summary>Typed and said back as words, so the number heard is the one to type.</summary>
     private void SetTrackPan()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track) return;
+        if (FocusedTrackOrSay() is not { } track) return;
 
         Prompt(
             $"{track.Name} pan, like centre, left 30 or right 45",
@@ -960,15 +976,17 @@ public sealed partial class MainWindow
             {
                 if (Panning.Parse(text) is not { } pan)
                 {
-                    Announce("say centre, or left or right and a percentage, like left 30", urgent: true);
+                    Announce($"{text} is not a pan. Say centre, or left or right and a percentage, like left 30",
+                        urgent: true);
                     return;
                 }
 
                 Apply("track pan", p =>
                 {
                     var changed = p.TrackOf(track.Id)!;
+                    if (changed.Locked) return EditResult.NoChange($"{changed.Name} is locked");
                     changed.Pan = pan;
-                    return EditResult.Ok($"{changed.Name} {Panning.Speak(pan)}");
+                    return EditResult.Ok($"{changed.Name}, {Panning.Speak(pan)}");
                 });
 
                 RebuildTrackRows();
@@ -985,7 +1003,7 @@ public sealed partial class MainWindow
         }
 
         Prompt(
-            "How far the music ducks under the programme, in dB. 0 for none",
+            "Ducking in dB, 0 for none",
             bed.DuckDb.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
             "Set",
             text =>
@@ -993,7 +1011,7 @@ public sealed partial class MainWindow
                 if (!double.TryParse(text, System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var db))
                 {
-                    Announce("say a number of decibels, like 9", urgent: true);
+                    Announce($"{text} is not a depth. Say a number of decibels, like 9", urgent: true);
                     return;
                 }
 

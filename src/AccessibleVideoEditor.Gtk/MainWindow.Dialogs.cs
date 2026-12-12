@@ -44,6 +44,14 @@ public sealed partial class MainWindow
 
         var entry = Gtk_.Entry.New();
         entry.SetText(initial);
+
+        // The title again, as the entry's own label, so a screen reader that
+        // lands on the entry says what it is for and not just "entry".
+        var label = Gtk_.Label.New(title);
+        label.Wrap = true;
+        label.Xalign = 0;
+        label.SetMnemonicWidget(entry);
+        box.Append(label);
         box.Append(entry);
 
         var accept = Gtk_.Button.NewWithLabel(verb);
@@ -56,6 +64,7 @@ public sealed partial class MainWindow
             dialog.Close();
 
             if (text.Length > 0) commit(text);
+            else Announce("nothing entered, nothing changed", urgent: true);
         }
 
         accept.OnClicked += (_, _) => Commit();
@@ -67,7 +76,7 @@ public sealed partial class MainWindow
             if (args.Keyval != Gdk.Constants.KEY_Escape) return false;
 
             dialog.Close();
-            Announce($"{title} cancelled", urgent: true);
+            Announce("cancelled", urgent: true);
 
             return true;
         };
@@ -193,11 +202,25 @@ public sealed partial class MainWindow
     /// does nothing at all, which is a GTK lesson this codebase has already
     /// paid for once.
     /// </summary>
-    private void PopUp(Gio.Menu menu, string announce)
+    /// <param name="dismissed">
+    /// Runs once the popover has closed and any chosen item has run, so it can
+    /// tell a choice from Escape.
+    /// </param>
+    private void PopUp(Gio.Menu menu, string announce, System.Action? dismissed = null)
     {
         var popover = Gtk_.PopoverMenu.NewFromModel(menu);
         popover.SetParent(_window);
         popover.HasArrow = false;
+
+        if (dismissed is not null)
+        {
+            popover.OnClosed += (_, _) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            {
+                dismissed();
+                return false;
+            });
+        }
+
         popover.Popup();
         popover.GrabFocus();
 

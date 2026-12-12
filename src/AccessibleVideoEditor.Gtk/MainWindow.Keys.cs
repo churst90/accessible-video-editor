@@ -1097,6 +1097,10 @@ public sealed partial class MainWindow
         if (track is null) return false;
 
         var shift = args.State.HasFlag(Gdk.ModifierType.ShiftMask);
+        var chord = args.State.HasFlag(Gdk.ModifierType.ControlMask) || args.State.HasFlag(Gdk.ModifierType.AltMask);
+
+        // Control and Alt chords mean what the registry says, not these letters.
+        if (chord) return false;
 
         switch (args.Keyval)
         {

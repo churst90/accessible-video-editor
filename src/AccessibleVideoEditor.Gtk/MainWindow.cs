@@ -516,11 +516,7 @@ public sealed partial class MainWindow
     /// <summary>Through the session, so it is undone like any edit and marks the project unsaved.</summary>
     private void ToggleTrack(string label, System.Action<Track> change)
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } focused)
-        {
-            Announce("no track focused", urgent: true);
-            return;
-        }
+        if (FocusedTrackOrSay() is not { } focused) return;
 
         Apply(label, p =>
         {
