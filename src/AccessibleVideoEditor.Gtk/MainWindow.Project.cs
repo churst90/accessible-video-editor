@@ -198,13 +198,13 @@ public sealed partial class MainWindow
         Announce($"{announce}. Enter goes there, Escape closes", urgent: true);
     }
 
+    /// <summary>Long enough for Orca to speak the returning focus first. Tune by ear.</summary>
+    private const uint PaletteRunDelayMs = 200;
+
     /// <summary>
     /// Every command by name, filtered as you type. The registry already holds
     /// all of them with their keys, so this is a list over data that exists.
     /// </summary>
-    /// <summary>Long enough for Orca to speak the returning focus first. Tune by ear.</summary>
-    private const uint PaletteRunDelayMs = 200;
-
     private void ShowPalette()
     {
         var returnTo = _window.GetFocus();

@@ -137,14 +137,14 @@ public static class SegmentFilters
             : "black";
     }
 
-    /// <summary>
-    /// Scale to the canvas, pad rather than crop, retime, then fade. Order
-    /// matters: fading before the retime would fade at the wrong speed.
-    /// </summary>
     /// <summary>True when this segment plays a photograph rather than footage.</summary>
     public static bool IsStill(Project project, PlacedElement placed) =>
         placed.Media is { } media && project.SourceOf(media.Source)?.Kind == SourceKind.Image;
 
+    /// <summary>
+    /// Scale to the canvas, pad rather than crop, retime, then fade. Order
+    /// matters: fading before the retime would fade at the wrong speed.
+    /// </summary>
     public static string VideoChain(
         SpineElement element,
         PlacedElement placed,

@@ -24,9 +24,8 @@ namespace AccessibleVideoEditor.Gtk;
 public sealed partial class MainWindow
 {
     /// <summary>
-    /// The audible VU meter. A visual meter is glanceable; the equivalent by ear
-    /// is a tick whose pitch rises with the level, with the zone name spoken
-    /// only as it changes - a meter that talks constantly is one you turn off.
+    /// Puts the source selected in the media bin on the timeline at the
+    /// cursor: insert ripples what follows, overwrite replaces what is there.
     /// </summary>
     private void AssembleFromBin(bool overwrite)
     {
@@ -159,9 +158,8 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Moves a segment's sound onto an audio track, or puts it back. Needed
-    /// whenever you want to keep someone's voice while cutting away from their
-    /// picture.
+    /// Checks exposure, colour cast, focus and levels for the source under the
+    /// cursor, or for every source in the project, and says what is wrong.
     /// </summary>
     private void AnalyseQuality(bool wholeProject)
     {
@@ -283,6 +281,11 @@ public sealed partial class MainWindow
         });
     }
 
+    /// <summary>
+    /// Moves a segment's sound onto an audio track, or puts it back. Needed
+    /// whenever you want to keep someone's voice while cutting away from their
+    /// picture.
+    /// </summary>
     private void DetachAudio()
     {
         if (_session.Map.Locate(_cursor.ProgrammeTime)?.Element.Id is not { } id)
