@@ -185,6 +185,32 @@ public class FinalCompositeTests
     }
 
     [Fact]
+    public void A_panned_track_turns_its_far_side_down_after_it_is_made_stereo()
+    {
+        var sfx = Track(TrackKind.Audio);
+        sfx.Pan = -0.25;
+
+        _project.Overlays.Add(new AudioItem
+        {
+            Id = Ids.NewItem(), Track = sfx.Id, Source = Media("/media/sfx.wav", SourceKind.Audio).Id,
+            Start = At(1, 0), Length = 2,
+        });
+
+        Assert.Contains("channel_layouts=stereo,pan=stereo|c0=1*c0|c1=0.75*c1[a1]", Build()!.Graph);
+    }
+
+    [Fact]
+    public void A_panned_programme_is_panned_and_a_centred_one_is_left_alone()
+    {
+        _project.ProgrammeTrack.Pan = 1;
+        Assert.Equal("[0:a]aformat=channel_layouts=stereo,pan=stereo|c0=0*c0|c1=1*c1[prog];[prog]anull[aout]",
+            Build()!.Graph);
+
+        _project.ProgrammeTrack.Pan = 0.001;
+        Assert.Null(Build());
+    }
+
+    [Fact]
     public void A_muted_track_is_not_heard()
     {
         Music();

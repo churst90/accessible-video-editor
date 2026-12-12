@@ -795,6 +795,10 @@ public sealed partial class MainWindow
                 SetTrackVolume();
                 return true;
 
+            case Gdk.Constants.KEY_b or Gdk.Constants.KEY_B when shift && !control:
+                SetTrackPan();
+                return true;
+
             // Before the plain Control case, which does not look at Shift and
             // would otherwise swallow this.
             case Gdk.Constants.KEY_Left or Gdk.Constants.KEY_Right when control && shift:

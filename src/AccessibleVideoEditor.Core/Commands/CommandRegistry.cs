@@ -373,8 +373,12 @@ public static class CommandRegistry
             Context: CommandContext.Timeline),
         new("track.volume", "Set this track's level", "Shift+G", CommandGroup.Tracks,
             KeyOrigin.UniversalNle,
-            "There is no automatic ducking anywhere in this application, so this is how a "
-            + "bed goes under a voice: by deciding it.",
+            "Added to each item's own level. A music bed also ducks under the programme by "
+            + "itself; this sets where it sits when nobody is speaking.",
+            Context: CommandContext.Timeline | CommandContext.Tracks),
+        new("track.pan", "Pan this track", "Shift+B", CommandGroup.Tracks, KeyOrigin.Invented,
+            "Typed as centre, left 30 or right 45, and said back the same way. Balance: the far "
+            + "side is turned down and nothing is boosted.",
             Context: CommandContext.Timeline | CommandContext.Tracks),
 
         // ---- review and capture ------------------------------------------------

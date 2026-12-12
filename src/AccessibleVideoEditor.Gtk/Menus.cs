@@ -56,7 +56,7 @@ public static class Menus
         bar.AppendSubmenu("_Sound", Section(
             [("audio.effects", "win.audio.effects"), ("audio.advise", "win.audio.advise")],
             [("edit.automation", "win.edit.automation")],
-            [("track.volume", "win.track.volume"), ("edit.detachAudio", "win.edit.detachAudio")],
+            [("track.volume", "win.track.volume"), ("track.pan", "win.track.pan"), ("edit.detachAudio", "win.edit.detachAudio")],
             [("edit.mute", "win.edit.mute")]));
 
         bar.AppendSubmenu("_Clean_up", Section(
@@ -91,7 +91,7 @@ public static class Menus
             [("cursor.segmentStart", "win.cursor.segmentStart"), ("cursor.segmentEnd", "win.cursor.segmentEnd")],
             [("transition.set", "win.transition.set"), ("transition.audition", "win.transition.audition"),
              ("transition.sound", "win.transition.sound"), ("transition.save", "win.transition.save")],
-            [("track.volume", "win.track.volume")],
+            [("track.volume", "win.track.volume"), ("track.pan", "win.track.pan")],
             [("track.add", "win.track.add")],
             [("overlay.title", "win.overlay.title"), ("overlay.graphic", "win.overlay.graphic"),
              ("overlay.broll", "win.overlay.broll")]));

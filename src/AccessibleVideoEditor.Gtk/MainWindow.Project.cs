@@ -660,6 +660,7 @@ public sealed partial class MainWindow
         Action("customTransition", ChooseCustomTransition);
 
         Action("track.volume", SetTrackVolume);
+        Action("track.pan", SetTrackPan);
 
         Action("edit.speed", SetSpeed);
         Action("edit.insertHole", InsertHole);
@@ -938,10 +939,39 @@ public sealed partial class MainWindow
             });
     }
 
+    /// <summary>Typed and said back as words, so the number heard is the one to type.</summary>
+    private void SetTrackPan()
+    {
+        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track) return;
+
+        Prompt(
+            $"{track.Name} pan, like centre, left 30 or right 45",
+            Panning.Speak(track.Pan),
+            "Set",
+            text =>
+            {
+                if (Panning.Parse(text) is not { } pan)
+                {
+                    Announce("say centre, or left or right and a percentage, like left 30", urgent: true);
+                    return;
+                }
+
+                Apply("track pan", p =>
+                {
+                    var changed = p.TrackOf(track.Id)!;
+                    changed.Pan = pan;
+                    return EditResult.Ok($"{changed.Name} {Panning.Speak(pan)}");
+                });
+
+                RebuildTrackRows();
+            });
+    }
+
     private void SetSpeed() =>
         Prompt("Speed, where 1 is normal", "1", "Set", text =>
         {
-            if (!double.TryParse(text, out var speed) || speed <= 0)
+            if (!double.TryParse(text, System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var speed) || speed <= 0)
             {
                 Announce("say a number, like 0.5 for half speed", urgent: true);
                 return;

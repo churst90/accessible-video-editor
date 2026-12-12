@@ -58,6 +58,9 @@ public sealed class Track
 
     public double GainDb { get; set; }
 
+    /// <summary>From -1, fully left, to 1, fully right. See <see cref="Panning"/>.</summary>
+    public double Pan { get; set; }
+
     /// <summary>
     /// Audio treatment for everything on this track.
     ///
@@ -95,6 +98,7 @@ public sealed class Track
         if (Muted) flags.Add("muted");
         if (Soloed) flags.Add("soloed");
         if (Locked) flags.Add("locked");
+        if (Math.Abs(Pan) >= 0.005) flags.Add($"panned {Panning.Speak(Pan)}");
 
         var medium = Media switch
         {

@@ -135,6 +135,11 @@ public static class FinalComposite
         var programme = new List<string>();
         if (!programmeTrack.IsAudible(anySoloed)) programme.Add("volume=0");
         else if (programmeTrack.GainDb != 0) programme.Add($"volume={N(programmeTrack.GainDb)}dB");
+        if (Balance(programmeTrack.Pan) is { } balance)
+        {
+            programme.Add("aformat=channel_layouts=stereo");
+            programme.Add(balance);
+        }
 
         var touched = video != "[0:v]" || sounds.Count > 0 || programme.Count > 0;
         if (!touched && drawn is null && loudness is null) return null;
@@ -214,8 +219,18 @@ public static class FinalComposite
 
         // Mono or stereo in, stereo out, so every input to the mix agrees.
         steps.Add("aformat=sample_rates=48000:channel_layouts=stereo");
+        if (Balance(track.Pan) is { } balance) steps.Add(balance);
 
         return $"[{index}:a:{stream}]{string.Join(',', steps)}[a{index}]";
+    }
+
+    /// <summary>The far side turned down, nothing boosted; null at centre.</summary>
+    private static string? Balance(double pan)
+    {
+        if (Math.Abs(pan) < 0.005) return null;
+
+        var (left, right) = Panning.Gains(Math.Clamp(pan, -1, 1));
+        return $"pan=stereo|c0={N(left)}*c0|c1={N(right)}*c1";
     }
 
     /// <summary>Where an item sits in the programme; an unanchored one covers all of it.</summary>
