@@ -2,52 +2,170 @@ using System.Diagnostics;
 using System.Text.Json;
 using AccessibleVideoEditor.Core;
 using AccessibleVideoEditor.Core.Model;
+using Whisper.net;
 
 namespace AccessibleVideoEditor.Engine;
 
 /// <summary>
-/// Drives the existing Whisper setup rather than replacing it: the venv at
-/// <c>~/voice/venv</c> with <c>large-v3-turbo</c> cached does roughly 20x
-/// realtime on this machine, and swapping to whisper.cpp buys nothing until
-/// somebody else has to install this.
+/// Transcribes with whisper.cpp through Whisper.net, so the only things to
+/// fetch are ffmpeg and a ggml model, and the model downloads itself on first
+/// use. The Python route that predates this is kept as an explicit opt-in for
+/// anyone who already has a venv they prefer.
 /// </summary>
 public sealed class WhisperTranscriber
 {
-    private readonly string _pythonPath;
-    private readonly string _scriptPath;
+    private readonly string? _pythonPath;
+    private readonly string? _scriptPath;
+    private readonly WhisperModels _models;
+    private readonly string _ffmpeg;
 
-    public WhisperTranscriber(string? pythonPath = null, string? scriptPath = null)
+    /// <param name="pythonPath">
+    /// Opt-in Python route. Used only when this and <paramref name="scriptPath"/>
+    /// are both set and both exist; otherwise Whisper.net is used.
+    /// </param>
+    public WhisperTranscriber(
+        string? pythonPath = null,
+        string? scriptPath = null,
+        WhisperModels? models = null,
+        string ffmpeg = "ffmpeg")
     {
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        _pythonPath = pythonPath ?? Path.Combine(home, "voice", "venv", "bin", "python");
-        _scriptPath = scriptPath ?? Path.Combine(
-            home, ".claude", "skills", "video-edit", "scripts", "whisper_run.py");
+        _pythonPath = string.IsNullOrWhiteSpace(pythonPath) ? null : pythonPath;
+        _scriptPath = string.IsNullOrWhiteSpace(scriptPath) ? null : scriptPath;
+        _models = models ?? new WhisperModels();
+        _ffmpeg = ffmpeg;
     }
 
-    public bool IsAvailable => File.Exists(_pythonPath) && File.Exists(_scriptPath);
+    public bool UsesPython =>
+        _pythonPath is not null && _scriptPath is not null && File.Exists(_pythonPath) && File.Exists(_scriptPath);
+
+    public WhisperModels Models => _models;
 
     /// <summary>
     /// Produces word-level spans. Words are what make word-granularity
     /// navigation and split-on-word-boundary possible, so the word timings are
-    /// kept rather than only the sentence ranges.
+    /// kept rather than only the sentence ranges. <paramref name="modelProgress"/>
+    /// reports the one-off model download, <paramref name="progress"/> the
+    /// transcription itself, both as fractions.
     /// </summary>
     public async Task<IReadOnlyList<SpanElement>> TranscribeAsync(
         Source source,
         string workDirectory,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IProgress<double>? progress = null,
+        IProgress<double>? modelProgress = null,
+        string? prompt = null)
     {
-        if (!IsAvailable)
-        {
-            throw new InvalidOperationException(
-                $"Whisper not found. Expected {_pythonPath} and {_scriptPath}.");
-        }
-
         Directory.CreateDirectory(workDirectory);
         var outputPath = Path.Combine(workDirectory, Path.GetFileNameWithoutExtension(source.Path) + ".words.json");
 
-        var info = new ProcessStartInfo(_pythonPath)
+        if (UsesPython)
         {
-            ArgumentList = { _scriptPath, source.Path, "--out", outputPath },
+            await RunPythonAsync(source.Path, outputPath, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            await RunEmbeddedAsync(source.Path, outputPath, workDirectory, prompt, progress, modelProgress, ct)
+                .ConfigureAwait(false);
+        }
+
+        source.TranscriptPath = outputPath;
+        return Parse(await File.ReadAllTextAsync(outputPath, ct).ConfigureAwait(false), source.Id);
+    }
+
+    private async Task RunEmbeddedAsync(
+        string mediaPath,
+        string outputPath,
+        string workDirectory,
+        string? prompt,
+        IProgress<double>? progress,
+        IProgress<double>? modelProgress,
+        CancellationToken ct)
+    {
+        var modelPath = await _models.EnsureAsync(modelProgress, ct).ConfigureAwait(false);
+        var wav = Path.Combine(workDirectory, Path.GetFileNameWithoutExtension(mediaPath) + ".16k.wav");
+
+        try
+        {
+            await ExtractAudioAsync(mediaPath, wav, ct).ConfigureAwait(false);
+
+            using var factory = WhisperFactory.FromPath(modelPath);
+
+            var builder = factory.CreateBuilder()
+                .WithLanguage("en")
+                .WithTokenTimestamps()
+                .WithProbabilities()
+                // The Python route ran with condition_on_previous_text=False:
+                // carrying context between windows is what lets one wrong word
+                // repeat for the rest of a take.
+                .WithNoContext();
+
+            if (!string.IsNullOrWhiteSpace(prompt)) builder = builder.WithPrompt(prompt);
+
+            if (progress is not null) builder = builder.WithProgressHandler(p => progress.Report(p / 100.0));
+
+            await using var processor = builder.Build();
+            var segments = new List<TranscribedSegment>();
+            double duration = 0;
+
+            await using (var stream = File.OpenRead(wav))
+            {
+                duration = (stream.Length - 44) / 32000.0;
+
+                await foreach (var data in processor.ProcessAsync(stream, ct).ConfigureAwait(false))
+                {
+                    var pieces = data.Tokens.Select(t => new WhisperPiece(
+                        t.Text ?? string.Empty, t.Start / 100.0, t.End / 100.0, t.Probability));
+
+                    segments.Add(new TranscribedSegment(
+                        data.Start.TotalSeconds,
+                        data.End.TotalSeconds,
+                        data.Text.Trim(),
+                        WhisperWords.Merge(pieces)));
+                }
+            }
+
+            progress?.Report(1);
+            await File.WriteAllTextAsync(
+                outputPath,
+                WhisperWords.ToJson(mediaPath, "en", duration, segments),
+                ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            try { File.Delete(wav); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>16 kHz mono, which is what whisper wants and all Whisper.net reads.</summary>
+    private async Task ExtractAudioAsync(string mediaPath, string wavPath, CancellationToken ct)
+    {
+        var info = new ProcessStartInfo(_ffmpeg)
+        {
+            ArgumentList =
+            {
+                "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
+                "-i", mediaPath, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wavPath,
+            },
+            RedirectStandardError = true,
+        };
+
+        using var process = Process.Start(info)
+                            ?? throw new InvalidOperationException("Could not start ffmpeg.");
+
+        var error = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
+        await process.WaitForExitAsync(ct).ConfigureAwait(false);
+
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"ffmpeg could not read the audio: {error.Trim()}");
+        }
+    }
+
+    private async Task RunPythonAsync(string mediaPath, string outputPath, CancellationToken ct)
+    {
+        var info = new ProcessStartInfo(_pythonPath!)
+        {
+            ArgumentList = { _scriptPath!, mediaPath, "--out", outputPath },
             RedirectStandardError = true,
         };
 
@@ -61,9 +179,6 @@ public sealed class WhisperTranscriber
             var error = await process.StandardError.ReadToEndAsync(ct).ConfigureAwait(false);
             throw new InvalidOperationException($"Whisper failed: {error.Trim()}");
         }
-
-        source.TranscriptPath = outputPath;
-        return Parse(await File.ReadAllTextAsync(outputPath, ct).ConfigureAwait(false), source.Id);
     }
 
     internal static IReadOnlyList<SpanElement> Parse(string json, SourceId source)

@@ -254,8 +254,21 @@ public sealed class ToolPaths
 
     public string Claude { get; set; } = "claude";
 
-    /// <summary>The Whisper virtual environment, which is machine-specific.</summary>
+    /// <summary>
+    /// Opt-in only: a Python interpreter with openai-whisper, used together
+    /// with <see cref="WhisperScript"/> instead of the built-in whisper.cpp.
+    /// Empty means use the built-in one.
+    /// </summary>
     public string WhisperPython { get; set; } = string.Empty;
+
+    /// <summary>The script the Python route runs; ignored unless <see cref="WhisperPython"/> is set.</summary>
+    public string WhisperScript { get; set; } = string.Empty;
+
+    /// <summary>A ggml model name such as <c>base.en</c>; empty picks the default.</summary>
+    public string WhisperModel { get; set; } = string.Empty;
+
+    /// <summary>Where models are kept; empty means the platform data directory.</summary>
+    public string WhisperModelDirectory { get; set; } = string.Empty;
 
     public string CacheDirectory { get; set; } = string.Empty;
 }

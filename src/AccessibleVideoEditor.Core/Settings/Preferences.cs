@@ -85,8 +85,8 @@ public static class Preferences
         ("ffprobe", s => $"ffprobe is {s.Tools.Ffprobe}"),
         ("claude", s => $"the describe command is {s.Tools.Claude}"),
         ("whisper", s => s.Tools.WhisperPython.Length == 0
-            ? "no Whisper environment is set, so nothing will be transcribed"
-            : $"Whisper runs from {s.Tools.WhisperPython}"),
+            ? "Whisper runs inside the application, and its model downloads the first time you transcribe"
+            : $"Whisper runs from the Python environment {s.Tools.WhisperPython}"),
         ("cache", s => s.Tools.CacheDirectory.Length == 0
             ? "the cache lives beside each project"
             : $"the cache lives in {s.Tools.CacheDirectory}"),
