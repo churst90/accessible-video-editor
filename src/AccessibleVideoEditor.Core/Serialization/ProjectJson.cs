@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using AccessibleVideoEditor.Core.Model;
 
@@ -29,19 +30,21 @@ public static class ProjectJson
     public static string Serialise(Project project) =>
         JsonSerializer.Serialize(project, Options);
 
-    public static Project Deserialise(string json)
+    /// <summary>
+    /// Older files are migrated to the current version on the way in; newer
+    /// ones are refused before anything is deserialised, since a shape this
+    /// build has never seen could fail in a less helpful way. The chain is a
+    /// parameter so it can be tested before a second version exists.
+    /// </summary>
+    public static Project Deserialise(string json, ProjectMigrations? migrations = null)
     {
-        var project = JsonSerializer.Deserialize<Project>(json, Options)
-                      ?? throw new InvalidDataException("project.json is empty.");
+        var root = JsonNode.Parse(json) as JsonObject
+                   ?? throw new InvalidDataException("project.json is empty or is not a JSON object.");
 
-        if (project.SchemaVersion > Project.CurrentSchemaVersion)
-        {
-            throw new InvalidDataException(
-                $"project.json is schema version {project.SchemaVersion}; this build understands " +
-                $"up to {Project.CurrentSchemaVersion}.");
-        }
+        (migrations ?? ProjectMigrations.Default).Upgrade(root);
 
-        return project;
+        return root.Deserialize<Project>(Options)
+               ?? throw new InvalidDataException("project.json is empty.");
     }
 
     public static async Task SaveAsync(Project project, string directory, CancellationToken cancellationToken = default)
