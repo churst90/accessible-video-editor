@@ -193,7 +193,7 @@ public sealed partial class MainWindow
     {
         var buffer = _transcript.GetBuffer();
         var offset = Math.Clamp(
-            _transcriptDocument.OffsetAt(_cursor.ProgrammeTime),
+            _transcriptDocument.OffsetAt(_session.Cursor.ProgrammeTime),
             0,
             Math.Max(0, (buffer.Text?.Length ?? 1) - 1));
 

@@ -160,11 +160,26 @@ public partial class WiringTests
     [Fact]
     public void Every_edit_session_marks_the_project_unsaved()
     {
-        // The window builds its sessions in one place, which hooks every
-        // change to the unsaved flag. A session made anywhere else would
-        // bring back edits that are never autosaved and are discarded unasked.
+        // EditorSession builds the history and hooks every change to the
+        // unsaved flag. A history made in the window would bring back edits
+        // that are never autosaved and are discarded unasked.
         var made = Regex.Matches(GtkSource(), @"new EditSession\(").Count;
 
-        Assert.Equal(1, made);
+        Assert.Equal(0, made);
+    }
+
+    [Fact]
+    public void Only_the_scheduler_touches_glib_timers()
+    {
+        // Every timer and every hop back to the window's thread goes through
+        // IClock and IUiDispatcher, so a second front end, or a test, can
+        // supply its own. A direct GLib call elsewhere is one that cannot be.
+        var direct = Directory.EnumerateFiles(GtkDirectory(), "*.cs", SearchOption.TopDirectoryOnly)
+            .Where(f => Path.GetFileName(f) != "GLibScheduler.cs")
+            .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\b(IdleAdd|TimeoutAdd|SourceRemove)\("))
+            .Select(Path.GetFileName)
+            .Order();
+
+        Assert.Empty(direct);
     }
 }

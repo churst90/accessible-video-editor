@@ -26,21 +26,21 @@ public sealed partial class MainWindow
     private void RegisterReviewActions()
     {
         Action("edit.marker", () => Prompt("Marker label", string.Empty, "Add", label =>
-            Apply("marker", p => OverlayOperations.AddMarker(p, _cursor.ProgrammeTime, label))));
+            Apply("marker", p => OverlayOperations.AddMarker(p, _session.Cursor.ProgrammeTime, label))));
 
         Action("marker.remove", () =>
-            Apply("remove marker", p => OverlayOperations.RemoveMarker(p, _cursor.ProgrammeTime)));
+            Apply("remove marker", p => OverlayOperations.RemoveMarker(p, _session.Cursor.ProgrammeTime)));
 
         Action("marker.list", ShowMarkers);
 
         Action("overlay.title", () => Prompt("Title text", string.Empty, "Add", text =>
-            Apply("title", p => OverlayOperations.AddTitle(p, _cursor.ProgrammeTime, text))));
+            Apply("title", p => OverlayOperations.AddTitle(p, _session.Cursor.ProgrammeTime, text))));
 
         Action("overlay.graphic", () => ChooseSource(
             "Graphic",
             SourceKind.Image,
             source => Apply("graphic", p =>
-                OverlayOperations.AddGraphic(p, _cursor.ProgrammeTime, source))));
+                OverlayOperations.AddGraphic(p, _session.Cursor.ProgrammeTime, source))));
 
         Action("overlay.broll", () => ChooseSource(
             "B-roll",
@@ -55,13 +55,13 @@ public sealed partial class MainWindow
                 }
 
                 Apply("b-roll", p =>
-                    OverlayOperations.AddBroll(p, _cursor.ProgrammeTime, source, 0, seconds));
+                    OverlayOperations.AddBroll(p, _session.Cursor.ProgrammeTime, source, 0, seconds));
             })));
 
         Action("overlay.music", () => ChooseSource(
             "Music",
             SourceKind.Audio,
-            source => Apply("music bed", p => OverlayOperations.AddMusic(p, _cursor.ProgrammeTime, source))));
+            source => Apply("music bed", p => OverlayOperations.AddMusic(p, _session.Cursor.ProgrammeTime, source))));
 
         Action("music.duck", SetDucking);
 
@@ -181,7 +181,7 @@ public sealed partial class MainWindow
 
             dialog.Close();
 
-            _cursor.MoveTo(entries[index].At);
+            _session.Cursor.MoveTo(entries[index].At);
             Refresh();
             Announce(entries[index].Text, urgent: true);
         }
@@ -213,7 +213,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Long enough for Orca to speak the returning focus first. Tune by ear.</summary>
-    private const uint PaletteRunDelayMs = 200;
+    private static readonly TimeSpan PaletteRunDelay = TimeSpan.FromMilliseconds(200);
 
     /// <summary>
     /// Every command by name, filtered as you type. The registry already holds
@@ -228,7 +228,7 @@ public sealed partial class MainWindow
         void ReturnFocus()
         {
             if (returnTo?.GetRoot() is not null && returnTo.GrabFocus()) return;
-            FocusPane(_workspace.Focused, silent: true);
+            FocusPane(_session.Workspace.Focused, silent: true);
         }
 
         var dialog = Gtk_.Window.New();
@@ -296,18 +296,17 @@ public sealed partial class MainWindow
                     // Run it once the screen reader has finished saying where
                     // focus landed. Straight away, the command's own
                     // announcement is cut off by the window coming back.
-                    GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, PaletteRunDelayMs, () =>
+                    _ui.After(PaletteRunDelay, () =>
                     {
                         // Switched away meanwhile: running it unseen would be a surprise.
                         if (!_window.IsActive)
                         {
                             Announce($"{chosen.Title} cancelled, the window lost focus", urgent: false);
-                            return false;
+                            return;
                         }
 
                         if (_commands.ContainsKey(chosen.Id)) Run(chosen.Id);
                         else Announce($"{chosen.Title} is {chosen.Keys} in its view", urgent: true);
-                        return false;
                     });
 
                     return true;
@@ -364,7 +363,7 @@ public sealed partial class MainWindow
 
                 LoadInto(reloaded);
 
-                _dirty = true;
+                _session.Dirty = true;
 
                 Announce(
                     $"reloaded, {reloaded.Spine.Count} segments, "
@@ -404,7 +403,7 @@ public sealed partial class MainWindow
 
             LoadInto(project);
 
-            _dirty = true;
+            _session.Dirty = true;
             Announce(
                 $"{name}, {project.Settings.CanvasWidth} by {project.Settings.CanvasHeight}. "
                 + "Nothing is on disk until you save it with Control S",
@@ -449,7 +448,7 @@ public sealed partial class MainWindow
             // Recovered work is *not* on disk in the project yet, so it is
             // dirty by definition. Marking it clean would mean the one thing
             // you must not do here: let it be closed again without a prompt.
-            _dirty = recovered;
+            _session.Dirty = recovered;
 
             Announce(
                 $"{(recovered ? "recovered work. " : string.Empty)}{project.Name}. "
@@ -485,40 +484,6 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Saves a project that already has a home, quietly, <b>beside</b> the
-    /// project rather than over it. It never prompts: a project with nowhere to
-    /// go is left alone rather than interrupting you to ask where, and an
-    /// autosave you have to answer is one you start dismissing.
-    ///
-    /// It deliberately does not clear <c>_dirty</c>. The work is safe from a
-    /// crash but it is not in the file of record, and those are different
-    /// things - saying otherwise is what let an afternoon's abandoned
-    /// experiment overwrite the last deliberate save.
-    /// </summary>
-    private async Task Autosave()
-    {
-        if (!_dirty || Project.RootPath is not { Length: > 0 } path) return;
-
-        try
-        {
-            await ProjectJson.SaveToAsync(Project, RecoveryFile.PathFor(path)).ConfigureAwait(true);
-
-            _autosaveFailed = false;
-        }
-        catch (Exception exception)
-        {
-            // Said once, then not again until one succeeds. A quiet save that
-            // has been failing for an hour is worth interrupting for exactly
-            // once; every three minutes is how a warning gets ignored.
-            if (_autosaveFailed) return;
-
-            _autosaveFailed = true;
-
-            Announce($"autosave is failing: {exception.Message}", urgent: true);
-        }
-    }
-
-    /// <summary>
     /// Throws away everything since the last explicit save.
     ///
     /// The counterpart of autosave no longer overwriting the project: there is
@@ -534,7 +499,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (!_dirty)
+        if (!_session.Dirty)
         {
             // The specific thing rather than reverting to what is already
             // loaded, which would look like it had worked and changed nothing.
@@ -564,7 +529,7 @@ public sealed partial class MainWindow
 
             Remember(path);
 
-            _dirty = false;
+            _session.Dirty = false;
             _window.Title = $"{Project.Name} - {AboutInfo.Name}";
 
             Announce($"saved to {System.IO.Path.GetFileName(path)}", urgent: true);
@@ -596,28 +561,12 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Every change made through the session marks the project unsaved,
-    /// undo and redo included. Done here rather than at each call site:
-    /// fifteen of sixteen once forgot, so inserting, splitting or recording
-    /// was never autosaved, and opening another project discarded it unasked.
-    /// </summary>
-    private EditSession NewSession(Project project)
-    {
-        var session = new EditSession(project);
-        session.Applied += (_, _) => _dirty = true;
-        return session;
-    }
-
-    /// <summary>
     /// Replaces everything the window is showing. The session is rebuilt rather
     /// than mutated so undo cannot reach back into a project you have closed.
     /// </summary>
     private void LoadInto(Project project)
     {
-        _session = NewSession(project);
-        _cursor.FocusedTrack = project.ProgrammeTrack.Id;
-        _cursor.MoveTo(0);
-        _cursor.ClearSelection();
+        _session.Load(project);
         _viewStart = 0;
 
         _window.Title = $"{project.Name} - {AboutInfo.Name}";
@@ -634,7 +583,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void WithUnsavedWork(System.Action then)
     {
-        if (!_dirty)
+        if (!_session.Dirty)
         {
             then();
             return;
@@ -684,7 +633,7 @@ public sealed partial class MainWindow
 
         Action("track.remove", () =>
         {
-            if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track) return;
+            if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track) return;
 
             ConfirmThen(
                 $"Delete {track.Name} and everything on it?",
@@ -717,7 +666,7 @@ public sealed partial class MainWindow
                     LoadInto(await ProjectJson.LoadAsync(path).ConfigureAwait(true));
                     Remember(path);
 
-                    _dirty = false;
+                    _session.Dirty = false;
                     Announce($"{Project.Name}{MissingMediaNote()}", urgent: true);
                 }
                 catch (Exception exception)
@@ -774,7 +723,7 @@ public sealed partial class MainWindow
 
     private Transition? TransitionHere()
     {
-        var placed = _session.Map.Locate(_cursor.ProgrammeTime);
+        var placed = _session.Map.Locate(_session.Cursor.ProgrammeTime);
 
         return placed?.Element.TransitionIn;
     }
@@ -810,7 +759,7 @@ public sealed partial class MainWindow
         if (transition.Type == TransitionType.Cut) transition.Duration = 0;
         else if (transition.Duration <= 0) transition.Duration = 0.4;
 
-        Apply("set transition", p => EditOperations.SetTransition(p, _cursor.ProgrammeTime, transition));
+        Apply("set transition", p => EditOperations.SetTransition(p, _session.Cursor.ProgrammeTime, transition));
     }
 
     private void SetTransitionLength(double seconds)
@@ -823,7 +772,7 @@ public sealed partial class MainWindow
 
         Apply(
             "transition length",
-            p => EditOperations.SetTransition(p, _cursor.ProgrammeTime, transition));
+            p => EditOperations.SetTransition(p, _session.Cursor.ProgrammeTime, transition));
 
         Announce(TransitionLibrary.DescribeLength(seconds), urgent: true);
     }
@@ -841,7 +790,7 @@ public sealed partial class MainWindow
 
             Apply(
                 "transition sound",
-                p => EditOperations.SetTransition(p, _cursor.ProgrammeTime, transition));
+                p => EditOperations.SetTransition(p, _session.Cursor.ProgrammeTime, transition));
 
             Announce(
                 "the programme is not ducked under it; set the track levels yourself with Shift+G",
@@ -858,13 +807,13 @@ public sealed partial class MainWindow
         }
 
         var length = Math.Max(0.4, transition.Duration);
-        var from = Math.Max(0, _cursor.ProgrammeTime - length);
+        var from = Math.Max(0, _session.Cursor.ProgrammeTime - length);
 
         if (!_player.IsAvailable || !EnsureLoaded()) return;
 
         Announce($"auditioning {transition.Describe()}", urgent: true);
 
-        _ = _player.PlayRangeAsync(from, Math.Min(_session.Map.Duration, _cursor.ProgrammeTime + length));
+        _ = _player.PlayRangeAsync(from, Math.Min(_session.Map.Duration, _session.Cursor.ProgrammeTime + length));
     }
 
     private void SaveCustomTransition() =>
@@ -918,7 +867,7 @@ public sealed partial class MainWindow
 
         Apply(
             "custom transition",
-            p => EditOperations.SetTransition(p, _cursor.ProgrammeTime, custom.ToTransition()));
+            p => EditOperations.SetTransition(p, _session.Cursor.ProgrammeTime, custom.ToTransition()));
     }
 
     /// <summary>
@@ -959,7 +908,7 @@ public sealed partial class MainWindow
     /// <summary>The focused track, or says there is none, so a track key never ends in silence.</summary>
     private Track? FocusedTrackOrSay()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is { } track) return track;
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is { } track) return track;
 
         Announce("no track focused", urgent: true);
         return null;
@@ -998,7 +947,7 @@ public sealed partial class MainWindow
     /// <summary>The prompt starts at the bed's current depth, so Enter keeps it.</summary>
     private void SetDucking()
     {
-        if (OverlayOperations.MusicAt(Project, _cursor.ProgrammeTime) is not { } bed)
+        if (OverlayOperations.MusicAt(Project, _session.Cursor.ProgrammeTime) is not { } bed)
         {
             Announce("no music here", urgent: true);
             return;
@@ -1017,7 +966,7 @@ public sealed partial class MainWindow
                     return;
                 }
 
-                Apply("ducking", p => OverlayOperations.SetDucking(p, _cursor.ProgrammeTime, db));
+                Apply("ducking", p => OverlayOperations.SetDucking(p, _session.Cursor.ProgrammeTime, db));
             });
     }
 
@@ -1031,7 +980,7 @@ public sealed partial class MainWindow
                 return;
             }
 
-            Apply("speed", p => EditOperations.SetSpeed(p, _cursor.ProgrammeTime, speed));
+            Apply("speed", p => EditOperations.SetSpeed(p, _session.Cursor.ProgrammeTime, speed));
         });
 
     /// <summary>
@@ -1053,7 +1002,7 @@ public sealed partial class MainWindow
 
     private async Task AdviseOnColourAsync()
     {
-        var at = _cursor.ProgrammeTime;
+        var at = _session.Cursor.ProgrammeTime;
 
         if (_session.Map.Locate(at) is not { Media: { } media } placed)
         {
@@ -1120,7 +1069,7 @@ public sealed partial class MainWindow
     /// <summary>The correction in words, starting from what it is now, so it is edited rather than retyped.</summary>
     private void TypeColour()
     {
-        var at = _cursor.ProgrammeTime;
+        var at = _session.Cursor.ProgrammeTime;
 
         if (_session.Map.Locate(at) is not { Media: not null } placed)
         {
@@ -1146,7 +1095,7 @@ public sealed partial class MainWindow
 
     private void InsertHole() =>
         Prompt("What is missing here", string.Empty, "Insert", note =>
-            Apply("insert hole", p => EditOperations.InsertHole(p, _cursor.ProgrammeTime, 2, note)));
+            Apply("insert hole", p => EditOperations.InsertHole(p, _session.Cursor.ProgrammeTime, 2, note)));
 
     private void CycleVerbosity()
     {

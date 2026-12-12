@@ -30,36 +30,36 @@ public sealed partial class MainWindow
 {
     private void RegisterActions()
     {
-        Action("edit.heal", () => Apply("heal", p => EditOperations.Heal(p, _cursor.ProgrammeTime)));
+        Action("edit.heal", () => Apply("heal", p => EditOperations.Heal(p, _session.Cursor.ProgrammeTime)));
         Action("edit.rippleDelete", DeleteTarget);
-        Action("edit.disable", () => Apply("disable", p => EditOperations.ToggleDisable(p, _cursor.ProgrammeTime)));
-        Action("edit.mute", () => Apply("mute", p => EditOperations.ToggleMute(p, _cursor.ProgrammeTime)));
-        Action("edit.trimHead", () => Apply("trim head", p => EditOperations.TrimHead(p, _cursor.ProgrammeTime)));
-        Action("edit.trimTail", () => Apply("trim tail", p => EditOperations.TrimTail(p, _cursor.ProgrammeTime)));
+        Action("edit.disable", () => Apply("disable", p => EditOperations.ToggleDisable(p, _session.Cursor.ProgrammeTime)));
+        Action("edit.mute", () => Apply("mute", p => EditOperations.ToggleMute(p, _session.Cursor.ProgrammeTime)));
+        Action("edit.trimHead", () => Apply("trim head", p => EditOperations.TrimHead(p, _session.Cursor.ProgrammeTime)));
+        Action("edit.trimTail", () => Apply("trim tail", p => EditOperations.TrimTail(p, _session.Cursor.ProgrammeTime)));
         // Undo acts on whatever you are editing. One key, and it always means
         // "take back the last thing I did here" rather than "take back the last
         // thing I did to the video, wherever I happen to be standing".
         Action("edit.undo", () =>
         {
-            if (_workspace.Focused == Pane.Images)
+            if (_session.Workspace.Focused == Pane.Images)
             {
                 _images.Undo();
                 return;
             }
 
-            Announce(_session.Undo()?.Announce() ?? "nothing to undo", true);
+            Announce(_narrator.Undone(_session.Undo()), true);
             Refresh();
         });
 
         Action("edit.redo", () =>
         {
-            if (_workspace.Focused == Pane.Images)
+            if (_session.Workspace.Focused == Pane.Images)
             {
                 _images.Redo();
                 return;
             }
 
-            Announce(_session.Redo()?.Announce() ?? "nothing to redo", true);
+            Announce(_narrator.Redone(_session.Redo()), true);
             Refresh();
         });
 
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
         Action("card.edit", EditCard);
         Action("edit.duration", SetDuration);
         Action("edit.kenBurns", () => Apply("movement",
-            p => EditOperations.CycleKenBurns(p, _cursor.ProgrammeTime)));
+            p => EditOperations.CycleKenBurns(p, _session.Cursor.ProgrammeTime)));
         Action("review.describeFrame", DescribeFrame);
         Action("file.importMedia", ImportMedia);
         Action("edit.insert", () => AssembleFromBin(overwrite: false));
@@ -99,21 +99,21 @@ public sealed partial class MainWindow
         // did nothing at all.
         Action("edit.copy", () =>
         {
-            if (_cursor.Selection is not { IsEmpty: false } selection)
+            if (_session.Cursor.Selection is not { IsEmpty: false } selection)
             {
                 Announce("mark a range first with bracket left and bracket right", urgent: true);
                 return;
             }
 
-            Announce(_clipboard.Copy(Project, _session.Map, _cursor.FocusedTrack!.Value, selection)
+            Announce(_session.Clipboard.Copy(Project, _session.Map, _session.Cursor.FocusedTrack!.Value, selection)
                 .Announce(), urgent: true);
         });
 
-        Action("edit.cut", () => Apply("cut", _ => _clipboard.Cut(
-            Project, _session.Map, _cursor.FocusedTrack!.Value, Selection())));
+        Action("edit.cut", () => Apply("cut", _ => _session.Clipboard.Cut(
+            Project, _session.Map, _session.Cursor.FocusedTrack!.Value, Selection())));
 
-        Action("edit.paste", () => Apply("paste", p => _clipboard.Paste(
-            p, _cursor.FocusedTrack!.Value, _cursor.ProgrammeTime)));
+        Action("edit.paste", () => Apply("paste", p => _session.Clipboard.Paste(
+            p, _session.Cursor.FocusedTrack!.Value, _session.Cursor.ProgrammeTime)));
 
         Action("edit.splitAll", SplitEveryTrack);
         Action("edit.split", SplitFocusedTrack);
@@ -121,24 +121,24 @@ public sealed partial class MainWindow
         Action("overlay.card", () => InsertCardAtCursor());
         Action("select.clear", () =>
         {
-            _cursor.ClearSelection();
+            _session.Cursor.ClearSelection();
             Announce("selection cleared", urgent: true);
         });
-        Action("select.segment", () => Select(Selections.Segment(Project, _session.Map, _cursor)));
-        Action("select.track", () => Select(Selections.Track(Project, _session.Map, _cursor)));
+        Action("select.segment", () => Select(Selections.Segment(Project, _session.Map, _session.Cursor)));
+        Action("select.track", () => Select(Selections.Track(Project, _session.Map, _session.Cursor)));
 
         // Modes rather than edits, so they change the settings directly and
         // stay off the undo stack - see EditModes.
         Action("edit.snap", () =>
         {
             Announce(EditModes.ToggleSnap(Project.Settings), urgent: true);
-            _dirty = true;
+            _session.Dirty = true;
         });
 
         Action("edit.rippleMode", () =>
         {
             Announce(EditModes.CycleRipple(Project.Settings), urgent: true);
-            _dirty = true;
+            _session.Dirty = true;
         });
         Action("capture.viewfinder", EnterViewfinder);
         Action("capture.describeShot", DescribeShot);
@@ -149,8 +149,8 @@ public sealed partial class MainWindow
         Action("play.toggle", TogglePlay);
         Action("play.audition", Audition);
 
-        Action("view.next", () => FocusPane(_workspace.Next()));
-        Action("view.previous", () => FocusPane(_workspace.Previous()));
+        Action("view.next", () => FocusPane(_session.Workspace.Next()));
+        Action("view.previous", () => FocusPane(_session.Workspace.Previous()));
         Action("cursor.where", () => Announce(WhereAmI(), true));
         Action("granularity.coarser", () => Step(coarser: true));
         Action("granularity.finer", () => Step(coarser: false));

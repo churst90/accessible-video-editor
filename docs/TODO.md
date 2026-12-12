@@ -29,10 +29,9 @@ afternoon, M a few days, L a week or more. Done items leave this file and go to
 
 The reasons are in [ARCHITECTURE.md](ARCHITECTURE.md). Do these before the Windows head, or the Windows head re-implements the GTK one.
 
-1. **An application layer.** New `AccessibleVideoEditor.App` project with an `EditorSession` that owns the edit session, workspace, cursor, clipboard, dirty flag and autosave, and runs commands by id. Move handlers out of `MainWindow.Commands.cs` one at a time. L
-2. **Dispatcher and clock.** `IUiDispatcher` in place of `GLib.Functions.IdleAdd`, `IClock` and `ITimer` in place of `GLib.TimeoutAdd`, so autosave and playback ticks are testable. M
-3. **Announcement text out of GTK.** A narrator in App builds every sentence, so a second client speaks the same words. M
-4. **Move the views' key switches into the key map.** Each view still has a switch in `MainWindow.Keys.cs` for its own keys. Moving them to commands with handlers removes the last place a key can mean something the registry does not say. M
+1. **Commands into the App layer.** `EditorSession`, autosave and the dispatcher and clock now exist in `AccessibleVideoEditor.App`. Next, run commands by id there, returning what to say and which views to redraw, and move handlers out of `MainWindow.Commands.cs` one at a time, starting with `MainWindow.Library.cs`. Needs an `IPrompter` for the five kinds of question. L
+2. **Announcement text out of GTK.** The narrator in App has edit results, undo, redo and where am I. The other sentences move with their commands. M
+3. **Move the views' key switches into the key map.** Each view still has a switch in `MainWindow.Keys.cs` for its own keys. Moving them to commands with handlers removes the last place a key can mean something the registry does not say. M
 
 ## Known bugs
 

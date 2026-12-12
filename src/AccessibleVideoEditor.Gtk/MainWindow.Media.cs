@@ -40,8 +40,8 @@ public sealed partial class MainWindow
         var source = Project.Sources[index];
 
         var result = _session.Apply(overwrite ? "overwrite" : "insert", (project, _) => overwrite
-            ? EditOperations.OverwriteSource(project, source.Id, _cursor.ProgrammeTime)
-            : EditOperations.InsertSource(project, source.Id, _cursor.ProgrammeTime));
+            ? EditOperations.OverwriteSource(project, source.Id, _session.Cursor.ProgrammeTime)
+            : EditOperations.InsertSource(project, source.Id, _session.Cursor.ProgrammeTime));
 
         Refresh();
         Announce(result.Announce(), urgent: true);
@@ -83,7 +83,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        var at = _cursor.ProgrammeTime;
+        var at = _session.Cursor.ProgrammeTime;
         var sentences = WhisperTranscriber.ReadExisting(source);
 
         if (sentences is null)
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
                 _transcription = null;
             }
 
-            _dirty = true;
+            _session.Dirty = true;
         }
 
         var result = _session.Apply("transcribe", (project, _) =>
@@ -184,7 +184,7 @@ public sealed partial class MainWindow
                 .Where(s => s.Kind != SourceKind.Image)
                 .Select(s => (s, Math.Min(1, s.Duration / 2))));
         }
-        else if (_session.Map.ToSource(_cursor.ProgrammeTime) is { } point
+        else if (_session.Map.ToSource(_session.Cursor.ProgrammeTime) is { } point
                  && Project.SourceOf(point.Source) is { } source)
         {
             sources.Add((source, point.Time));
@@ -227,10 +227,9 @@ public sealed partial class MainWindow
                     ? QualityAnalyser.CompareShots(reports)
                     : reports[0].Announce();
 
-            GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            _ui.Post(() =>
             {
                 Announce(message, urgent: true);
-                return false;
             });
         });
     }
@@ -283,11 +282,10 @@ public sealed partial class MainWindow
                 message = $"render failed. {exception.Message}";
             }
 
-            GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            _ui.Post(() =>
             {
                 _rendering = false;
                 Announce(message, urgent: true);
-                return false;
             });
         });
     }
@@ -299,7 +297,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void DetachAudio()
     {
-        if (_session.Map.Locate(_cursor.ProgrammeTime)?.Element.Id is not { } id)
+        if (_session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element.Id is not { } id)
         {
             Announce("nothing under the cursor", urgent: true);
             return;
@@ -479,7 +477,7 @@ public sealed partial class MainWindow
         var result = await new MediaImporter().ImportAsync(Project, path).ConfigureAwait(true);
 
         // Outside the edit session, so nothing else marks it.
-        if (result.Succeeded) _dirty = true;
+        if (result.Succeeded) _session.Dirty = true;
 
         RebuildMediaRows();
         Refresh();
@@ -533,13 +531,13 @@ public sealed partial class MainWindow
             {
                 var result = _session.Apply("duration", (project, _) => index switch
                 {
-                    0 => EditOperations.SetDuration(project, _cursor.ProgrammeTime, 2),
-                    1 => EditOperations.SetDuration(project, _cursor.ProgrammeTime, 3),
-                    2 => EditOperations.SetDuration(project, _cursor.ProgrammeTime, 4),
-                    3 => EditOperations.SetDuration(project, _cursor.ProgrammeTime, 6),
-                    4 => EditOperations.SetDuration(project, _cursor.ProgrammeTime, 10),
-                    5 => EditOperations.AdjustDuration(project, _cursor.ProgrammeTime, 1),
-                    _ => EditOperations.AdjustDuration(project, _cursor.ProgrammeTime, -1),
+                    0 => EditOperations.SetDuration(project, _session.Cursor.ProgrammeTime, 2),
+                    1 => EditOperations.SetDuration(project, _session.Cursor.ProgrammeTime, 3),
+                    2 => EditOperations.SetDuration(project, _session.Cursor.ProgrammeTime, 4),
+                    3 => EditOperations.SetDuration(project, _session.Cursor.ProgrammeTime, 6),
+                    4 => EditOperations.SetDuration(project, _session.Cursor.ProgrammeTime, 10),
+                    5 => EditOperations.AdjustDuration(project, _session.Cursor.ProgrammeTime, 1),
+                    _ => EditOperations.AdjustDuration(project, _session.Cursor.ProgrammeTime, -1),
                 });
 
                 Refresh();
@@ -553,7 +551,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void DescribeFrame()
     {
-        if (_session.Map.ToSource(_cursor.ProgrammeTime) is not { } point
+        if (_session.Map.ToSource(_session.Cursor.ProgrammeTime) is not { } point
             || Project.SourceOf(point.Source) is not { } source)
         {
             Announce("nothing to describe under the cursor", urgent: true);
@@ -598,10 +596,9 @@ public sealed partial class MainWindow
                 if (System.IO.File.Exists(frame)) System.IO.File.Delete(frame);
             }
 
-            GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            _ui.Post(() =>
             {
                 Announce(message, urgent: true);
-                return false;
             });
         });
     }

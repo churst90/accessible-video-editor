@@ -25,6 +25,7 @@ All notable changes to this project are listed here. The format follows
 ### Changed
 - Documentation consolidated: README, CHANGELOG, docs/TODO.md, docs/WHATS_NEW.md, docs/MANUAL.md, docs/ARCHITECTURE.md, docs/SETTINGS.md. ROADMAP.md and AUDIT.md replaced by TODO.md; CLIENTS.md folded into ARCHITECTURE.md.
 - Licensed under MIT.
+- A new App project holds the open project, undo history, cursor, clipboard, unsaved flag, autosave and the shared sentences, with no toolkit in it. Every timer goes through a clock that tests can move by hand (1588 tests).
 - Keys are resolved through the key map: a view's own key wins, and the palette runs what you choose.
 - Durations are said "1 second", with a point in every language.
 

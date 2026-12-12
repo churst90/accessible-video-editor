@@ -235,10 +235,9 @@ public sealed partial class MainWindow
 
         if (dismissed is not null)
         {
-            popover.OnClosed += (_, _) => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            popover.OnClosed += (_, _) => _ui.Post(() =>
             {
                 dismissed();
-                return false;
             });
         }
 

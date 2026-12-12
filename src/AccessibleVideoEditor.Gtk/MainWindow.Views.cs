@@ -168,15 +168,15 @@ public sealed partial class MainWindow
     /// </summary>
     private TimelineView? BuildTimelineView(int width, int height)
     {
-        var pixelsPerSecond = TimelineZoom.PixelsPerSecondFor(_cursor.Granularity);
+        var pixelsPerSecond = TimelineZoom.PixelsPerSecondFor(_session.Cursor.Granularity);
         var viewDuration = pixelsPerSecond > 0 ? width / pixelsPerSecond : 0;
 
-        _viewStart = TimelineLayout.Follow(_viewStart, _cursor.ProgrammeTime, viewDuration);
+        _viewStart = TimelineLayout.Follow(_viewStart, _session.Cursor.ProgrammeTime, viewDuration);
 
         return TimelineLayout.Build(
             Project,
             _session.Map,
-            _cursor,
+            _session.Cursor,
             new TimelineViewport(width, pixelsPerSecond, _viewStart, LaneHeight, 0, RulerHeight),
             LaneSlots());
     }
@@ -246,10 +246,9 @@ public sealed partial class MainWindow
                 var data = await extractor.LoadAsync(target, mediaPath: path).ConfigureAwait(false);
                 if (data is null) return;
 
-                GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+                _ui.Post(() =>
                 {
                     _canvas.Redraw();
-                    return false;
                 });
             });
         }
@@ -284,10 +283,9 @@ public sealed partial class MainWindow
             }
 
             // Let the TextView move first, then report where it landed.
-            GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            _ui.Post(() =>
             {
                 AnnounceTranscriptLine();
-                return false;
             });
 
             return false;
@@ -377,19 +375,19 @@ public sealed partial class MainWindow
     {
         // Leaving the transcript carries the caret position back to the
         // timeline; entering it carries the timeline cursor in.
-        if (_workspace.Focused == Pane.Transcript && pane != Pane.Transcript)
+        if (_session.Workspace.Focused == Pane.Transcript && pane != Pane.Transcript)
         {
             CommitCaption();
 
             if (_transcriptDocument.LocationAt(_transcript.GetBuffer().CursorPosition) is
                 { ProgrammeTime: { } time })
             {
-                _cursor.MoveTo(time, CursorMoveCause.PaneSwitch);
+                _session.Cursor.MoveTo(time, CursorMoveCause.PaneSwitch);
                 Refresh();
             }
         }
 
-        _workspace.FocusOn(pane);
+        _session.Workspace.FocusOn(pane);
         _views.SetVisibleChildName(pane.ToString());
 
         if (pane == Pane.Transcript)
@@ -419,8 +417,8 @@ public sealed partial class MainWindow
 
     private Gtk_.ListBoxRow? SelectedRowFor(Pane pane) => pane switch
     {
-        Pane.Tracks => _trackRows.FirstOrDefault(r => r.Track == _cursor.FocusedTrack).Row,
-        Pane.Timeline => _timelineRows.FirstOrDefault(r => r.Track == _cursor.FocusedTrack).Row,
+        Pane.Tracks => _trackRows.FirstOrDefault(r => r.Track == _session.Cursor.FocusedTrack).Row,
+        Pane.Timeline => _timelineRows.FirstOrDefault(r => r.Track == _session.Cursor.FocusedTrack).Row,
         Pane.MediaBin => _mediaList.GetRowAtIndex(0),
         _ => null,
     };
@@ -429,7 +427,7 @@ public sealed partial class MainWindow
     {
         if (index < 0 || index >= _trackRows.Count) return;
 
-        _cursor.FocusedTrack = _trackRows[index].Track;
+        _session.Cursor.FocusedTrack = _trackRows[index].Track;
     }
 
     // ---- keys --------------------------------------------------------------

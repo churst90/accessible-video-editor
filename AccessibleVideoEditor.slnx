@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/AccessibleVideoEditor.App/AccessibleVideoEditor.App.csproj" />
     <Project Path="src/AccessibleVideoEditor.Audio/AccessibleVideoEditor.Audio.csproj" />
     <Project Path="src/AccessibleVideoEditor.Cli/AccessibleVideoEditor.Cli.csproj" />
     <Project Path="src/AccessibleVideoEditor.Core/AccessibleVideoEditor.Core.csproj" />

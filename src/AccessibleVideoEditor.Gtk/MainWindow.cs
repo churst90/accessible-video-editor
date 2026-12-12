@@ -1,3 +1,4 @@
+using AccessibleVideoEditor.App;
 using AccessibleVideoEditor.Core;
 using AccessibleVideoEditor.Core.Commands;
 using AccessibleVideoEditor.Core.Edl;
@@ -27,13 +28,12 @@ namespace AccessibleVideoEditor.Gtk;
 public sealed partial class MainWindow
 {
     private readonly Gtk_.ApplicationWindow _window;
-    private readonly Workspace _workspace = new();
-    private EditSession _session;
 
-    /// <summary>Set by every edit, cleared by every save. What makes closing safe.</summary>
-    private bool _dirty;
-    private readonly DocumentCursor _cursor = new();
-    private readonly EditClipboard _clipboard = new();
+    /// <summary>The project, its history, cursor, clipboard and unsaved flag. Everything but the window.</summary>
+    private readonly EditorSession _session = new(DemoProject.Create());
+    private readonly Narrator _narrator;
+    private readonly GLibScheduler _ui = new();
+    private readonly Autosaver _autosaver;
 
     private readonly Dictionary<Pane, Gtk_.Widget> _paneWidgets = [];
     private readonly List<(Gtk_.ListBoxRow Row, Gtk_.Label Label, TrackId Track)> _trackRows = [];
@@ -57,12 +57,6 @@ public sealed partial class MainWindow
     /// </summary>
     private readonly AppSettings _settings = AppSettings.Load();
 
-    /// <summary>Counts up to <c>AutosaveMinutes</c>, which is read on every tick.</summary>
-    private int _minutesSinceAutosave;
-
-    /// <summary>So a failing autosave is said once rather than every few minutes.</summary>
-    private bool _autosaveFailed;
-
     private readonly SecretStore _secrets = SecretStore.Load();
 
     /// <summary>
@@ -80,7 +74,7 @@ public sealed partial class MainWindow
     private bool _rendering;
 
     /// <summary>Long enough for the window title to have been read first.</summary>
-    private const uint StartupCheckDelayMs = 2000;
+    private static readonly TimeSpan StartupCheck = TimeSpan.FromSeconds(2);
     private TranscriptDocument _transcriptDocument = null!;
     private int _lastAnnouncedLine = -1;
     private int _editingLine = -1;
@@ -105,7 +99,7 @@ public sealed partial class MainWindow
     private readonly Recorder _recorder = new();
     private readonly LevelReader _levels = new();
     private readonly LevelMonitor _meter = new();
-    private uint _meterTick;
+    private IClockTimer? _meterTick;
     private double? _lastLevelDb;
     private double _meterSeconds;
     private readonly List<(RecordingSession Session, TrackId Track)> _recordings = [];
@@ -113,8 +107,11 @@ public sealed partial class MainWindow
 
     public MainWindow(Gtk_.Application application)
     {
-        _session = NewSession(DemoProject.Create());
-        _cursor.FocusedTrack = _session.Project.ProgrammeTrack.Id;
+        _narrator = new Narrator(_session);
+        _autosaver = new Autosaver(
+            _session,
+            () => _settings.Behaviour.AutosaveMinutes,
+            text => Announce(text, urgent: true));
 
         _window = Gtk_.ApplicationWindow.New(application);
         _window.Title = $"{_session.Project.Name} - Accessible Video Editor";
@@ -184,7 +181,7 @@ public sealed partial class MainWindow
         // still broadcasting, and there is nothing left on screen to say so.
         _window.OnCloseRequest += (_, _) =>
         {
-            if (_dirty)
+            if (_session.Dirty)
             {
                 // Said rather than blocked: a modal on the way out that a
                 // screen reader has not caught up with is a trap.
@@ -205,7 +202,7 @@ public sealed partial class MainWindow
 
         // Said once, after the screen reader has finished with the window
         // title, and only when something is missing. Silence means all is well.
-        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, StartupCheckDelayMs, () =>
+        _ui.After(StartupCheck, () =>
         {
             var missing = Dependencies.SpokenSummary(tools: _settings.Tools);
 
@@ -213,18 +210,16 @@ public sealed partial class MainWindow
             {
                 Announce($"{missing} Control Shift F1 says how to install it.", urgent: false);
             }
-
-            return false;
         });
 
         // 100 ms is fine: announcements are on boundary crossings, not on the
         // tick, so the poll only has to be finer than a segment.
-        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, 100, OnPlaybackTick);
+        _ui.Every(TimeSpan.FromMilliseconds(100), OnPlaybackTick);
 
         // The playlist advances on the same tick rather than a second timer:
         // one thing to reason about, and the end of a track is not urgent to
         // within a tenth of a second.
-        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, 1000, () =>
+        _ui.Every(TimeSpan.FromSeconds(1), () =>
         {
             _stream.Tick();
             return true;
@@ -234,28 +229,7 @@ public sealed partial class MainWindow
         // view is enough and nothing has to be set up twice.
         _stream.ConnectConfiguredChats();
 
-        // One minute tick that counts, rather than a timer built from the
-        // interval. The interval is a preference, and a timer created once at
-        // startup would keep the old one until the application was restarted -
-        // so changing it would appear to do nothing, which is the worst
-        // available outcome for a setting you cannot see.
-        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, 60_000, () =>
-        {
-            var minutes = _settings.Behaviour.AutosaveMinutes;
-
-            if (minutes <= 0)
-            {
-                _minutesSinceAutosave = 0;
-                return true;
-            }
-
-            if (++_minutesSinceAutosave < minutes) return true;
-
-            _minutesSinceAutosave = 0;
-            _ = Autosave();
-
-            return true;
-        });
+        _autosaver.Start(_ui);
     }
 
     private static string TitleCase(string text) =>
@@ -311,8 +285,8 @@ public sealed partial class MainWindow
             .ToList();
 
         var next = forward
-            ? points.Where(t => t > _cursor.ProgrammeTime + 1e-3).Select(t => (double?)t).FirstOrDefault()
-            : points.Where(t => t < _cursor.ProgrammeTime - 1e-3).Select(t => (double?)t).LastOrDefault();
+            ? points.Where(t => t > _session.Cursor.ProgrammeTime + 1e-3).Select(t => (double?)t).FirstOrDefault()
+            : points.Where(t => t < _session.Cursor.ProgrammeTime - 1e-3).Select(t => (double?)t).LastOrDefault();
 
         if (next is null)
         {
@@ -320,7 +294,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        _cursor.MoveTo(next.Value);
+        _session.Cursor.MoveTo(next.Value);
         Refresh();
         Announce(FocusedStatus(), urgent: true);
     }
@@ -331,7 +305,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void CycleTake(int direction)
     {
-        if (_session.Map.Locate(_cursor.ProgrammeTime)?.Element.Id is not { } id)
+        if (_session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element.Id is not { } id)
         {
             Announce("nothing under the cursor", urgent: true);
             return;
@@ -352,7 +326,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void ChangeTrackType()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track)
         {
             Announce("no track focused", urgent: true);
             return;
@@ -390,7 +364,7 @@ public sealed partial class MainWindow
                 var result = _session.Apply("insert segment", (project, _) => index switch
                 {
                     0 => InsertCard(project),
-                    1 => EditOperations.InsertHole(project, _cursor.ProgrammeTime, 5, "to be filled"),
+                    1 => EditOperations.InsertHole(project, _session.Cursor.ProgrammeTime, 5, "to be filled"),
                     _ => InsertPause(project),
                 });
 
@@ -409,10 +383,10 @@ public sealed partial class MainWindow
 
     private EditResult InsertCard(Project project)
     {
-        EditOperations.SplitAt(project, _cursor.ProgrammeTime);
+        EditOperations.SplitAt(project, _session.Cursor.ProgrammeTime);
 
         var map = TimelineMap.Build(project);
-        var next = map.Elements.FirstOrDefault(p => p.ProgrammeStart >= _cursor.ProgrammeTime - 1e-4);
+        var next = map.Elements.FirstOrDefault(p => p.ProgrammeStart >= _session.Cursor.ProgrammeTime - 1e-4);
         var index = next is null ? project.Spine.Count : project.Spine.IndexOf(next.Element);
 
         project.Spine.Insert(index, new CardElement
@@ -428,10 +402,10 @@ public sealed partial class MainWindow
 
     private EditResult InsertPause(Project project)
     {
-        EditOperations.SplitAt(project, _cursor.ProgrammeTime);
+        EditOperations.SplitAt(project, _session.Cursor.ProgrammeTime);
 
         var map = TimelineMap.Build(project);
-        var next = map.Elements.FirstOrDefault(p => p.ProgrammeStart >= _cursor.ProgrammeTime - 1e-4);
+        var next = map.Elements.FirstOrDefault(p => p.ProgrammeStart >= _session.Cursor.ProgrammeTime - 1e-4);
         var index = next is null ? project.Spine.Count : project.Spine.IndexOf(next.Element);
 
         project.Spine.Insert(index, new PauseElement
@@ -472,7 +446,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void EditFades()
     {
-        if (_session.Map.Locate(_cursor.ProgrammeTime)?.Element is not { } element)
+        if (_session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element is not { } element)
         {
             Announce("nothing under the cursor", urgent: true);
             return;
@@ -528,7 +502,7 @@ public sealed partial class MainWindow
 
     private void ToggleArm()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track)
         {
             Announce("no track focused", urgent: true);
             return;
@@ -650,7 +624,7 @@ public sealed partial class MainWindow
     /// <summary>Rename the focused track. A modal entry, because it is text input.</summary>
     private void RenameTrack()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track) return;
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track) return;
 
         var dialog = Gtk_.Window.New();
         dialog.Title = $"Rename {track.Name}";
@@ -845,13 +819,13 @@ public sealed partial class MainWindow
 
     private void SpeakContextHelp()
     {
-        var context = Workspace.ContextOf(_workspace.Focused);
+        var context = Workspace.ContextOf(_session.Workspace.Focused);
         var commands = AccessibleVideoEditor.Core.Commands.CommandRegistry.InContext(context)
             .Where(c => c.Context != AccessibleVideoEditor.Core.Commands.CommandContext.Global)
             .Take(12)
             .Select(c => $"{c.Title}, {c.Keys}");
 
-        Announce($"{Workspace.Name(_workspace.Focused)}. {string.Join(". ", commands)}", urgent: true);
+        Announce($"{Workspace.Name(_session.Workspace.Focused)}. {string.Join(". ", commands)}", urgent: true);
     }
 
     /// <summary>
@@ -860,7 +834,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void DeleteTarget()
     {
-        var target = EditTarget.Resolve(Project, _session.Map, _cursor);
+        var target = EditTarget.Resolve(Project, _session.Map, _session.Cursor);
 
         if (!target.IsActionable)
         {
@@ -876,7 +850,7 @@ public sealed partial class MainWindow
 
     private void LiftTarget()
     {
-        var target = EditTarget.Resolve(Project, _session.Map, _cursor);
+        var target = EditTarget.Resolve(Project, _session.Map, _session.Cursor);
 
         if (!target.IsActionable)
         {
@@ -897,7 +871,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void AfterDestructiveEdit(EditTargetInfo target, EditResult result)
     {
-        if (target.Kind == EditTargetKind.Selection) _cursor.ClearSelection();
+        if (target.Kind == EditTargetKind.Selection) _session.Cursor.ClearSelection();
 
         Refresh();
         Announce(result.Announce(), urgent: true);
@@ -910,7 +884,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void ShowContextMenu()
     {
-        if (!_contextMenus.TryGetValue(_workspace.Focused, out var menu))
+        if (!_contextMenus.TryGetValue(_session.Workspace.Focused, out var menu))
         {
             Announce("no context menu here", urgent: true);
             return;
@@ -919,7 +893,7 @@ public sealed partial class MainWindow
         // Point at the focused pane so the menu lands somewhere on screen, then
         // take the keyboard. Without the explicit focus grab the arrow keys
         // stay with the list underneath and the menu appears inert.
-        if (_paneWidgets.TryGetValue(_workspace.Focused, out var anchor)
+        if (_paneWidgets.TryGetValue(_session.Workspace.Focused, out var anchor)
             && anchor.TranslateCoordinates(_window, 0, 0, out var x, out var y))
         {
             menu.SetPointingTo(new Gdk.Rectangle
@@ -931,7 +905,7 @@ public sealed partial class MainWindow
             });
         }
 
-        Announce($"{Workspace.Name(_workspace.Focused)} menu", urgent: true);
+        Announce($"{Workspace.Name(_session.Workspace.Focused)} menu", urgent: true);
 
         menu.Popup();
         menu.GrabFocus();
@@ -941,8 +915,8 @@ public sealed partial class MainWindow
 
     private void Step(bool coarser)
     {
-        _cursor.Granularity = coarser ? _cursor.Granularity.Coarser() : _cursor.Granularity.Finer();
-        Announce($"stepping by {_cursor.Granularity.Describe()}", urgent: true);
+        _session.Cursor.Granularity = coarser ? _session.Cursor.Granularity.Coarser() : _session.Cursor.Granularity.Finer();
+        Announce($"stepping by {_session.Cursor.Granularity.Describe()}", urgent: true);
         Refresh();
     }
 
@@ -954,7 +928,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void SplitFocusedTrack()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track)
         {
             Announce("no track focused", urgent: true);
             return;
@@ -967,8 +941,8 @@ public sealed partial class MainWindow
         }
 
         var result = _session.Apply("split", (project, _) => track.Kind == TrackKind.Programme
-            ? EditOperations.SplitAt(project, _cursor.ProgrammeTime)
-            : EditOperations.SplitItemAt(project, track.Id, _cursor.ProgrammeTime));
+            ? EditOperations.SplitAt(project, _session.Cursor.ProgrammeTime)
+            : EditOperations.SplitItemAt(project, track.Id, _session.Cursor.ProgrammeTime));
 
         Refresh();
         Announce($"{track.Name}: {result.Announce()}", urgent: true);
@@ -980,11 +954,11 @@ public sealed partial class MainWindow
         {
             var cut = 0;
 
-            if (EditOperations.SplitAt(project, _cursor.ProgrammeTime).Changed) cut++;
+            if (EditOperations.SplitAt(project, _session.Cursor.ProgrammeTime).Changed) cut++;
 
             foreach (var track in project.InOrder.Where(t => t.Kind != TrackKind.Programme && !t.Locked))
             {
-                if (EditOperations.SplitItemAt(project, track.Id, _cursor.ProgrammeTime).Changed) cut++;
+                if (EditOperations.SplitItemAt(project, track.Id, _session.Cursor.ProgrammeTime).Changed) cut++;
             }
 
             return cut == 0
@@ -998,7 +972,7 @@ public sealed partial class MainWindow
 
     private void JumpItem(bool forward)
     {
-        if (_cursor.FocusedTrack is not { } track) return;
+        if (_session.Cursor.FocusedTrack is not { } track) return;
 
         if (TrackProbe.Segments(Project, _session.Map, track).Count == 0)
         {
@@ -1007,7 +981,7 @@ public sealed partial class MainWindow
         }
 
         var start = TrackProbe.AdjacentSegmentStart(
-            Project, _session.Map, track, _cursor.ProgrammeTime, forward);
+            Project, _session.Map, track, _session.Cursor.ProgrammeTime, forward);
 
         if (start is null)
         {
@@ -1015,8 +989,8 @@ public sealed partial class MainWindow
             return;
         }
 
-        _cursor.Intend(EditIntent.Segment);
-        _cursor.MoveTo(start.Value);
+        _session.Cursor.Intend(EditIntent.Segment);
+        _session.Cursor.MoveTo(start.Value);
         Refresh();
         Announce(FocusedStatus(), urgent: true);
     }
@@ -1024,7 +998,7 @@ public sealed partial class MainWindow
     /// <summary>Shift+comma and Shift+period: the edges of the current segment.</summary>
     private void JumpEdge(bool forward)
     {
-        if (_cursor.FocusedTrack is not { } track) return;
+        if (_session.Cursor.FocusedTrack is not { } track) return;
 
         if (TrackProbe.Segments(Project, _session.Map, track).Count == 0)
         {
@@ -1033,8 +1007,8 @@ public sealed partial class MainWindow
         }
 
         var edge = forward
-            ? TrackProbe.SegmentEnd(Project, _session.Map, track, _cursor.ProgrammeTime)
-            : TrackProbe.SegmentStart(Project, _session.Map, track, _cursor.ProgrammeTime);
+            ? TrackProbe.SegmentEnd(Project, _session.Map, track, _session.Cursor.ProgrammeTime)
+            : TrackProbe.SegmentStart(Project, _session.Map, track, _session.Cursor.ProgrammeTime);
 
         if (edge is null)
         {
@@ -1042,7 +1016,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        _cursor.MoveTo(edge.Value);
+        _session.Cursor.MoveTo(edge.Value);
         Refresh();
         Announce(FocusedStatus(), urgent: true);
         ScrubHere();
@@ -1051,7 +1025,7 @@ public sealed partial class MainWindow
     // ---- state -------------------------------------------------------------
 
     private TimeSelection Selection() =>
-        _cursor.Selection ?? new TimeSelection(_cursor.ProgrammeTime, _cursor.ProgrammeTime + 1);
+        _session.Cursor.Selection ?? new TimeSelection(_session.Cursor.ProgrammeTime, _session.Cursor.ProgrammeTime + 1);
 
     /// <summary>
     /// Applies a selection built by naming what you wanted. A refusal leaves any
@@ -1060,7 +1034,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void Select(SelectionResult result)
     {
-        if (result.Range is { } range) _cursor.SelectRange(range.From, range.To);
+        if (result.Range is { } range) _session.Cursor.SelectRange(range.From, range.To);
 
         Refresh();
         Announce(result.Announce, urgent: true);
@@ -1068,10 +1042,10 @@ public sealed partial class MainWindow
 
     private void Apply(string label, Func<Project, EditResult> operation)
     {
-        var result = _session.Apply(label, (project, _) => operation(project));
+        var result = _session.Apply(label, operation);
 
         Refresh();
-        Announce(result.Announce(), urgent: true);
+        Announce(_narrator.Edited(result), urgent: true);
     }
 
     private void RefreshLanes()
@@ -1082,9 +1056,9 @@ public sealed partial class MainWindow
         {
             if (Project.TrackOf(trackId) is not { } track) continue;
 
-            var content = TrackProbe.At(Project, map, trackId, _cursor.ProgrammeTime);
+            var content = TrackProbe.At(Project, map, trackId, _session.Cursor.ProgrammeTime);
             label.SetText($"{track.Name} - " +
-                          TrackProbe.Announce(content, _cursor.ProgrammeTime, Project.Settings.Verbosity));
+                          TrackProbe.Announce(content, _session.Cursor.ProgrammeTime, Project.Settings.Verbosity));
         }
 
         _canvas.Redraw();
@@ -1103,9 +1077,9 @@ public sealed partial class MainWindow
         {
             if (Project.TrackOf(trackId) is not { } track) continue;
 
-            var content = TrackProbe.At(Project, map, trackId, _cursor.ProgrammeTime);
+            var content = TrackProbe.At(Project, map, trackId, _session.Cursor.ProgrammeTime);
             label.SetText($"{track.Name} - " +
-                          TrackProbe.Announce(content, _cursor.ProgrammeTime, Project.Settings.Verbosity));
+                          TrackProbe.Announce(content, _session.Cursor.ProgrammeTime, Project.Settings.Verbosity));
         }
 
         UpdateStatusLine();
@@ -1126,10 +1100,10 @@ public sealed partial class MainWindow
 
     private void UpdateStatusLine() =>
         _readout.SetText(Workspace.StatusLine(
-            _cursor.ProgrammeTime,
+            _session.Cursor.ProgrammeTime,
             _session.Map.Duration,
-            _cursor.Granularity.Describe(),
-            Project.TrackOf(_cursor.FocusedTrack ?? default)?.Name));
+            _session.Cursor.Granularity.Describe(),
+            Project.TrackOf(_session.Cursor.FocusedTrack ?? default)?.Name));
 
     /// <summary>
     /// The cursor readout, plus the sentence itself whenever the cursor crosses
@@ -1139,15 +1113,15 @@ public sealed partial class MainWindow
     /// </summary>
     private string FocusedStatus()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track)
         {
-            return Timecode.FormatShort(_cursor.ProgrammeTime);
+            return Timecode.FormatShort(_session.Cursor.ProgrammeTime);
         }
 
-        var content = TrackProbe.At(Project, _session.Map, track.Id, _cursor.ProgrammeTime);
-        var spoken = TrackProbe.Announce(content, _cursor.ProgrammeTime, Project.Settings.Verbosity);
+        var content = TrackProbe.At(Project, _session.Map, track.Id, _session.Cursor.ProgrammeTime);
+        var spoken = TrackProbe.Announce(content, _session.Cursor.ProgrammeTime, Project.Settings.Verbosity);
 
-        var here = _session.Map.Locate(_cursor.ProgrammeTime)?.Element.Id ?? default;
+        var here = _session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element.Id ?? default;
 
         // What is on screen, added only when the picture actually changes. Same
         // rule as the sentence below and as the playback announcer: terse while
@@ -1158,7 +1132,7 @@ public sealed partial class MainWindow
         {
             _lastSpokenSegment = here;
 
-            if (_session.Map.Locate(_cursor.ProgrammeTime)?.Element is SpanElement span
+            if (_session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element is SpanElement span
                 && span.Text.Length > 0)
             {
                 return shot is null ? $"{spoken}. {span.Text}" : $"{spoken}, {shot}. {span.Text}";
@@ -1188,13 +1162,13 @@ public sealed partial class MainWindow
 
     private CardComposition? CardUnderCursor()
     {
-        if (_cursor.FocusedTrack is not { } trackId) return null;
+        if (_session.Cursor.FocusedTrack is not { } trackId) return null;
 
         var track = Project.TrackOf(trackId);
 
         if (track?.Kind == TrackKind.Programme)
         {
-            return _session.Map.Locate(_cursor.ProgrammeTime)?.Element is CardElement card
+            return _session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element is CardElement card
                 ? card.Composition
                 : null;
         }
@@ -1208,7 +1182,7 @@ public sealed partial class MainWindow
                 ? _session.Map.ResolveAnchor(anchor)
                 : start + (item.Length ?? 0);
 
-            if (end is not null && _cursor.ProgrammeTime >= start && _cursor.ProgrammeTime < end)
+            if (end is not null && _session.Cursor.ProgrammeTime >= start && _session.Cursor.ProgrammeTime < end)
             {
                 return item.Composition;
             }
@@ -1217,18 +1191,7 @@ public sealed partial class MainWindow
         return null;
     }
 
-    private string WhereAmI()
-    {
-        var track = Project.TrackOf(_cursor.FocusedTrack ?? default);
-        var content = track is null
-            ? TrackContent.Blank
-            : TrackProbe.At(Project, _session.Map, track.Id, _cursor.ProgrammeTime);
-
-        return $"{Workspace.Name(_workspace.Focused)}. {track?.Describe() ?? "no track"}. " +
-               TrackProbe.Announce(content, _cursor.ProgrammeTime, Verbosity.Verbose) +
-               $". stepping by {_cursor.Granularity.Describe()}. " +
-               $"{_cursor.Selection?.Describe() ?? "no selection"}.";
-    }
+    private string WhereAmI() => _narrator.WhereAmI();
 
     private void Announce(string text, bool urgent) =>
         _announcer.Say(text, urgent ? AnnouncePriority.Urgent : AnnouncePriority.Progress);

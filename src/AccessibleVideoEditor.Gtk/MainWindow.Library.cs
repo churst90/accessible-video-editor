@@ -63,7 +63,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (_cursor.Selection is not { IsEmpty: false } selection)
+        if (_session.Cursor.Selection is not { IsEmpty: false } selection)
         {
             Announce("mark a range first with I and O", urgent: true);
             return;
@@ -90,14 +90,14 @@ public sealed partial class MainWindow
             "Subclips",
             subclips.Select(s => s.Describe()).ToList(),
             index => Apply("insert subclip",
-                p => SubclipOperations.Insert(p, subclips[index].Id, _cursor.ProgrammeTime)));
+                p => SubclipOperations.Insert(p, subclips[index].Id, _session.Cursor.ProgrammeTime)));
     }
 
     // ---- groups -----------------------------------------------------------
 
     private void MakeGroup()
     {
-        if (_cursor.Selection is not { IsEmpty: false } selection)
+        if (_session.Cursor.Selection is not { IsEmpty: false } selection)
         {
             Announce("mark a range first, or press Ctrl+A for this segment", urgent: true);
             return;
@@ -142,7 +142,7 @@ public sealed partial class MainWindow
                         case 0:
                             if (GroupOperations.RangeOf(Project, map, group.Id) is { } range)
                             {
-                                _cursor.MoveTo(range.From);
+                                _session.Cursor.MoveTo(range.From);
                                 Refresh();
                                 Announce(FocusedStatus(), urgent: true);
                             }
@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         var group = Project.Multicams[0];
 
         Apply("cut to angle",
-            p => MulticamOperations.SwitchTo(p, group.Id, number - 1, _cursor.ProgrammeTime));
+            p => MulticamOperations.SwitchTo(p, group.Id, number - 1, _session.Cursor.ProgrammeTime));
     }
 
     // ---- sound ------------------------------------------------------------
@@ -319,10 +319,10 @@ public sealed partial class MainWindow
     /// </summary>
     private void EditEffects()
     {
-        var track = _cursor.FocusedTrack is { } id ? Project.TrackOf(id) : Project.ProgrammeTrack;
+        var track = _session.Cursor.FocusedTrack is { } id ? Project.TrackOf(id) : Project.ProgrammeTrack;
         if (track is null) return;
 
-        var element = _session.Map.Locate(_cursor.ProgrammeTime)?.Element;
+        var element = _session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element;
 
         var where = element is null
             ? new[] { $"On the whole {track.Name} track" }
@@ -344,7 +344,7 @@ public sealed partial class MainWindow
                     if (choice >= AudioChains.Presets.Count)
                     {
                         chain.Clear();
-                        _dirty = true;
+                        _session.Dirty = true;
                         Announce($"cleared the effects on {what}", urgent: true);
                         return;
                     }
@@ -352,7 +352,7 @@ public sealed partial class MainWindow
                     var preset = AudioChains.Presets[choice];
                     chain.Clear();
                     chain.AddRange(AudioChains.Build(preset.Name)!);
-                    _dirty = true;
+                    _session.Dirty = true;
 
                     Announce($"{what}: {AudioChains.Describe(chain)}", urgent: true);
                 });
@@ -382,7 +382,7 @@ public sealed partial class MainWindow
 
     private async Task AdviseOnSoundAsync()
     {
-        if (_session.Map.Locate(_cursor.ProgrammeTime) is not { Media: { } media } placed)
+        if (_session.Map.Locate(_session.Cursor.ProgrammeTime) is not { Media: { } media } placed)
         {
             Announce("nothing recorded under the cursor to measure", urgent: true);
             return;
@@ -442,7 +442,7 @@ public sealed partial class MainWindow
 
                 chain.Clear();
                 chain.AddRange(advice.Suggested);
-                _dirty = true;
+                _session.Dirty = true;
 
                 Announce($"applied: {AudioChains.Describe(chain)}", urgent: true);
             });
@@ -464,7 +464,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (_session.Map.Locate(_cursor.ProgrammeTime)?.Element is not { } element)
+        if (_session.Map.Locate(_session.Cursor.ProgrammeTime)?.Element is not { } element)
         {
             Announce("nothing under the cursor to automate", urgent: true);
             return;
@@ -492,7 +492,7 @@ public sealed partial class MainWindow
 
                 if (choice >= 5)
                 {
-                    _dirty = true;
+                    _session.Dirty = true;
                     Refresh();
                     Announce("removed the volume shape", urgent: true);
                     return;
@@ -530,7 +530,7 @@ public sealed partial class MainWindow
                 };
 
                 element.Automation.Add(shape);
-                _dirty = true;
+                _session.Dirty = true;
                 Refresh();
 
                 Announce(shape.Describe(), urgent: true);
@@ -543,7 +543,7 @@ public sealed partial class MainWindow
     /// </summary>
     private OverlayItem? OverlayUnderCursor()
     {
-        if (_cursor.FocusedTrack is not { } trackId) return null;
+        if (_session.Cursor.FocusedTrack is not { } trackId) return null;
         if (Project.TrackOf(trackId) is not { Kind: not TrackKind.Programme }) return null;
 
         var map = _session.Map;
@@ -557,8 +557,8 @@ public sealed partial class MainWindow
                 : start + (item.Length ?? 0);
 
             return end is not null
-                   && _cursor.ProgrammeTime >= start
-                   && _cursor.ProgrammeTime < end;
+                   && _session.Cursor.ProgrammeTime >= start
+                   && _session.Cursor.ProgrammeTime < end;
         });
     }
 
@@ -600,7 +600,7 @@ public sealed partial class MainWindow
                 if (choice >= 6)
                 {
                     item.Automation.Clear();
-                    _dirty = true;
+                    _session.Dirty = true;
                     Refresh();
                     Announce($"cleared the movement on {item.Describe()}", urgent: true);
                     return;
@@ -614,7 +614,7 @@ public sealed partial class MainWindow
                 item.Automation.RemoveAll(a => a.Target == target);
                 item.Automation.Add(shape);
 
-                _dirty = true;
+                _session.Dirty = true;
                 Refresh();
 
                 Announce(shape.Describe(), urgent: true);

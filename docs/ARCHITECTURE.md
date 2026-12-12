@@ -14,14 +14,28 @@ Project references, as built:
 - Playback: Core
 - Audio: Core, Speech
 - Engine: Core, Vision
+- App: Core
 - Gtk: all of the above, plus GirCore
-- Cli: everything except Gtk
-- Tests: Core, Vision, Audio, Playback, Engine (not Gtk)
+- Cli: everything except Gtk and App
+- Tests: Core, Vision, Audio, Playback, Engine, App (not Gtk)
 - WpfSpike: Core only
 
 Everything below Gtk is UI-agnostic, so a second front end is a leaf change
 in principle. In practice a lot of behaviour still lives in Gtk; see "Known
 weaknesses and direction".
+
+App is where that behaviour moves to. It holds:
+
+- `EditorSession`: the project, its undo history, the cursor, clipboard,
+  workspace and unsaved flag. Opening a project replaces the history and keeps
+  the cursor, so a view never holds a stale one.
+- `Autosaver`: the minute tick, the interval read on every tick, the recovery
+  file, and saying a failure once.
+- `Narrator`: the sentences every command shares, so far edit results, undo,
+  redo and where am I.
+- `IUiDispatcher`, `IClock` and `IClockTimer`, with `InlineDispatcher` and
+  `ManualClock` for tests. Gtk's `GLibScheduler` is the only code that calls
+  GLib timers, and a test enforces it.
 
 ## Principles
 
@@ -171,19 +185,15 @@ Findings from a code review, each checked against the code.
    - Navigation logic such as `JumpEditPoint` and the announcement wording are
      in Gtk (about 285 `Announce` call sites). A WPF client would redo all of
      it.
-   - Direction: an `AccessibleVideoEditor.App` project with an `EditorSession`
-     owning `EditSession`, `Workspace`, cursor, clipboard, dirty flag and
-     autosave policy, exposing `Execute(commandId)` returning announcement,
-     refresh flags and prompt requests, and a narrator that builds
-     announcement text.
+   - Direction: `EditorSession` exposing `Execute(commandId)` returning an
+     announcement, refresh flags and prompt requests, with the narrator
+     building all announcement text. The session, autosave and a first
+     narrator exist; commands and most sentences are still in Gtk.
 2. **GTK news up concrete services.** `PreviewPlayer`, `FfmpegRenderEngine`,
    `FrameDescriber`, `ShotDescriber`, `FfmpegProbe` are constructed directly.
    `IRenderEngine` and `IPreviewPlayer` exist, but `PreviewPlayer` does not yet
    implement `IPreviewPlayer`, and the other three have no interface.
-3. **Threading and timers are raw GLib.** `Task.Run` plus
-   `GLib.Functions.IdleAdd`, and `TimeoutAdd` for timers, 18 call sites.
-   Direction: `IUiDispatcher`, `IClock`/`ITimer`.
-4. **`IAnnouncer` is the right seam** for Windows and macOS (`Say` with
+3. **`IAnnouncer` is the right seam** for Windows and macOS (`Say` with
    priority, `Earcon`), but lacks `Stop`/`Interrupt`.
 
 Done since the review:
@@ -195,6 +205,8 @@ Done since the review:
   golden v1 fixture.
 - `KeyMap` resolves a `KeyGesture` in a view to a command, with no GTK in it.
 - `MediaPaths` is the one place a source's file is found.
+- The App layer: `EditorSession`, `Autosaver`, `Narrator`, and the dispatcher
+  and clock seams behind all 18 GLib timer and idle sites.
 
 Target layering:
 
@@ -227,9 +239,7 @@ second head would otherwise write again. The rest is genuinely toolkit work.
   - The view key switches in `MainWindow.Keys.cs`, which become `KeyMap`
     entries with handlers.
 - **Seams needed to move them.**
-  - `IUiDispatcher` for the 18 `IdleAdd` and `TimeoutAdd` sites, with
-    `IClock` and `ITimer` for the playback tick, meter tick, autosave,
-    start-up check and palette delay.
+  - `IUiDispatcher` and `IClock`, which exist.
   - `IPrompter`: choose from a list, ask for text, confirm, choose a file,
     choose a folder. Every chooser in Library and Media is one of these five.
   - `IAnnouncer`, which exists.

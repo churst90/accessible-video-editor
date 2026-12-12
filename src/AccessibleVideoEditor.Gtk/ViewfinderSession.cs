@@ -1,3 +1,4 @@
+using AccessibleVideoEditor.App;
 using AccessibleVideoEditor.Audio;
 using AccessibleVideoEditor.Core.Model;
 using AccessibleVideoEditor.Engine;
@@ -23,7 +24,8 @@ public sealed class ViewfinderSession(Func<IAnnouncer> announcer, Func<SdlAudioO
     private readonly ViewfinderCamera _camera = new();
     private readonly FaceTracker _tracker = new();
 
-    private uint _tick;
+    private IClockTimer? _tick;
+    private readonly GLibScheduler _ui = new();
     private double _seconds;
     private double _nextBeep;
     private string _lastSpoken = string.Empty;
@@ -64,17 +66,15 @@ public sealed class ViewfinderSession(Func<IAnnouncer> announcer, Func<SdlAudioO
         _wasLocked = false;
         _lostAnnounced = false;
 
-        _camera.Failed += problem => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+        _camera.Failed += problem => _ui.Post(() =>
         {
             Say($"the camera stopped: {problem}", urgent: true);
             Close();
-
-            return false;
         });
 
         // Polled rather than driven by the frame event: the camera arrives at
         // twelve frames a second and the ear wants a steadier rhythm than that.
-        _tick = GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, 100, OnTick);
+        _tick = _ui.Every(TimeSpan.FromMilliseconds(100), OnTick);
 
         Say("viewfinder on. Silence means you are framed. Escape closes it, F8 says what is in shot",
             urgent: true);
@@ -192,11 +192,8 @@ public sealed class ViewfinderSession(Func<IAnnouncer> announcer, Func<SdlAudioO
 
     public void Close()
     {
-        if (_tick != 0)
-        {
-            GLib.Functions.SourceRemove(_tick);
-            _tick = 0;
-        }
+        _tick?.Stop();
+        _tick = null;
 
         var said = _camera.Stop();
 
@@ -208,7 +205,7 @@ public sealed class ViewfinderSession(Func<IAnnouncer> announcer, Func<SdlAudioO
 
     public void Dispose()
     {
-        if (_tick != 0) GLib.Functions.SourceRemove(_tick);
+        _tick?.Stop();
 
         _camera.Dispose();
     }

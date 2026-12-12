@@ -60,7 +60,7 @@ public sealed partial class MainWindow
         // A view's own binding beats this handler's: F2 renames a scene in the
         // stream view, and the view has to see the key to do it.
         if (KeyEvents.GestureOf(sender, args.Keyval, args.State) is { } pressed
-            && KeyMap.Default.IsShadowed(pressed, Workspace.ContextOf(_workspace.Focused)))
+            && KeyMap.Default.IsShadowed(pressed, Workspace.ContextOf(_session.Workspace.Focused)))
         {
             return false;
         }
@@ -84,7 +84,7 @@ public sealed partial class MainWindow
 
         if (args.Keyval == Gdk.Constants.KEY_F6)
         {
-            FocusPane(shift ? _workspace.Previous() : _workspace.Next());
+            FocusPane(shift ? _session.Workspace.Previous() : _session.Workspace.Next());
             return true;
         }
 
@@ -134,7 +134,7 @@ public sealed partial class MainWindow
             // recording, and there is nothing to see that it happened.
             case Gdk.Constants.KEY_F5 when shift:
             case Gdk.Constants.KEY_R or Gdk.Constants.KEY_r
-                when !control && !alt && _workspace.Focused is Pane.Tracks or Pane.Timeline:
+                when !control && !alt && _session.Workspace.Focused is Pane.Tracks or Pane.Timeline:
                 Run("capture.record");
                 return true;
 
@@ -188,7 +188,7 @@ public sealed partial class MainWindow
         // Tab is the video equivalent of Reaper's move-to-next-transient: the
         // next thing that happens anywhere in the project, on any track.
         if (args.Keyval is Gdk.Constants.KEY_Tab or Gdk.Constants.KEY_ISO_Left_Tab
-            && _workspace.Focused == Pane.Timeline)
+            && _session.Workspace.Focused == Pane.Timeline)
         {
             JumpEditPoint(forward: args.Keyval == Gdk.Constants.KEY_Tab && !shift);
             return true;
@@ -217,7 +217,7 @@ public sealed partial class MainWindow
 
         if (_window.GetFocus() is Gtk_.Editable or Gtk_.TextView && gesture.BelongsToText) return false;
 
-        if (KeyMap.Default.Resolve(gesture, Workspace.ContextOf(_workspace.Focused)) is not { } command) return false;
+        if (KeyMap.Default.Resolve(gesture, Workspace.ContextOf(_session.Workspace.Focused)) is not { } command) return false;
 
         // A command a view handles in its own switch has no entry here. If
         // the view let the key go, it had a reason, and saying "not wired"
@@ -820,8 +820,8 @@ public sealed partial class MainWindow
                 return true;
 
             case Gdk.Constants.KEY_Left or Gdk.Constants.KEY_Right:
-                _cursor.MoveTo(navigator.Move(
-                    _cursor.ProgrammeTime, _cursor.Granularity,
+                _session.Cursor.MoveTo(navigator.Move(
+                    _session.Cursor.ProgrammeTime, _session.Cursor.Granularity,
                     args.Keyval == Gdk.Constants.KEY_Right ? 1 : -1));
                 Refresh();
                 Announce(FocusedStatus(), urgent: false);
@@ -845,13 +845,13 @@ public sealed partial class MainWindow
                 return true;
 
             case Gdk.Constants.KEY_Home:
-                _cursor.MoveTo(0);
+                _session.Cursor.MoveTo(0);
                 Refresh();
                 Announce(FocusedStatus(), urgent: true);
                 return true;
 
             case Gdk.Constants.KEY_End:
-                _cursor.MoveTo(_session.Map.Duration);
+                _session.Cursor.MoveTo(_session.Map.Duration);
                 Refresh();
                 Announce(FocusedStatus(), urgent: true);
                 return true;
@@ -868,18 +868,18 @@ public sealed partial class MainWindow
             // to it is spoken.
             case Gdk.Constants.KEY_bracketleft when !alt:
             case Gdk.Constants.KEY_i or Gdk.Constants.KEY_I when !control:
-                _cursor.SetSelectionStart(_cursor.ProgrammeTime);
-                Announce(_cursor.Selection!.Value.DescribeMark(isStart: true), urgent: true);
+                _session.Cursor.SetSelectionStart(_session.Cursor.ProgrammeTime);
+                Announce(_session.Cursor.Selection!.Value.DescribeMark(isStart: true), urgent: true);
                 return true;
 
             case Gdk.Constants.KEY_bracketright when !alt:
             case Gdk.Constants.KEY_o or Gdk.Constants.KEY_O when !control:
-                _cursor.SetSelectionEnd(_cursor.ProgrammeTime);
-                Announce(_cursor.Selection!.Value.DescribeMark(isStart: false), urgent: true);
+                _session.Cursor.SetSelectionEnd(_session.Cursor.ProgrammeTime);
+                Announce(_session.Cursor.Selection!.Value.DescribeMark(isStart: false), urgent: true);
                 return true;
 
             case Gdk.Constants.KEY_Escape:
-                _cursor.ClearSelection();
+                _session.Cursor.ClearSelection();
                 Announce("selection cleared", urgent: true);
                 return true;
 
@@ -928,7 +928,7 @@ public sealed partial class MainWindow
             // nothing selected it describes the card under the cursor, which
             // had a second case for the same key below and was unreachable.
             case Gdk.Constants.KEY_semicolon or Gdk.Constants.KEY_colon when control && shift:
-                if (_cursor.Selection is { } selection) Announce(selection.Describe(), urgent: true);
+                if (_session.Cursor.Selection is { } selection) Announce(selection.Describe(), urgent: true);
                 else if (CardUnderCursor() is not null) DescribeCard();
                 else Announce("no selection", urgent: true);
                 return true;
@@ -942,11 +942,11 @@ public sealed partial class MainWindow
                 return true;
 
             case Gdk.Constants.KEY_E when shift:
-                Apply("disable", p => EditOperations.ToggleDisable(p, _cursor.ProgrammeTime));
+                Apply("disable", p => EditOperations.ToggleDisable(p, _session.Cursor.ProgrammeTime));
                 return true;
 
             case Gdk.Constants.KEY_j when control:
-                Apply("heal", p => EditOperations.Heal(p, _cursor.ProgrammeTime));
+                Apply("heal", p => EditOperations.Heal(p, _session.Cursor.ProgrammeTime));
                 return true;
 
             case Gdk.Constants.KEY_e when control:
@@ -974,15 +974,15 @@ public sealed partial class MainWindow
                 return true;
 
             case Gdk.Constants.KEY_bracketleft when alt:
-                Apply("trim head", p => EditOperations.TrimHead(p, _cursor.ProgrammeTime));
+                Apply("trim head", p => EditOperations.TrimHead(p, _session.Cursor.ProgrammeTime));
                 return true;
 
             case Gdk.Constants.KEY_bracketright when alt:
-                Apply("trim tail", p => EditOperations.TrimTail(p, _cursor.ProgrammeTime));
+                Apply("trim tail", p => EditOperations.TrimTail(p, _session.Cursor.ProgrammeTime));
                 return true;
 
             case Gdk.Constants.KEY_z when control:
-                Announce(_session.Undo()?.Announce() ?? "nothing to undo", urgent: true);
+                Announce(_narrator.Undone(_session.Undo()), urgent: true);
                 Refresh();
                 return true;
 
@@ -992,24 +992,24 @@ public sealed partial class MainWindow
 
             case Gdk.Constants.KEY_c when control:
             {
-                if (_cursor.Selection is not { IsEmpty: false })
+                if (_session.Cursor.Selection is not { IsEmpty: false })
                 {
                     Announce("mark a range first with bracket left and bracket right", urgent: true);
                     return true;
                 }
 
-                Announce(_clipboard.Copy(Project, _session.Map, _cursor.FocusedTrack!.Value,
-                    _cursor.Selection.Value).Announce(), urgent: true);
+                Announce(_session.Clipboard.Copy(Project, _session.Map, _session.Cursor.FocusedTrack!.Value,
+                    _session.Cursor.Selection.Value).Announce(), urgent: true);
                 return true;
             }
 
             case Gdk.Constants.KEY_x when control:
-                Apply("cut", _ => _clipboard.Cut(Project, _session.Map,
-                    _cursor.FocusedTrack!.Value, Selection()));
+                Apply("cut", _ => _session.Clipboard.Cut(Project, _session.Map,
+                    _session.Cursor.FocusedTrack!.Value, Selection()));
                 return true;
 
             case Gdk.Constants.KEY_v when control:
-                Apply("paste", p => _clipboard.Paste(p, _cursor.FocusedTrack!.Value, _cursor.ProgrammeTime));
+                Apply("paste", p => _session.Clipboard.Paste(p, _session.Cursor.FocusedTrack!.Value, _session.Cursor.ProgrammeTime));
                 return true;
 
             case Gdk.Constants.KEY_space when control:
@@ -1093,7 +1093,7 @@ public sealed partial class MainWindow
 
     private bool OnTracksKey(Gtk_.EventControllerKey.KeyPressedSignalArgs args)
     {
-        var track = Project.TrackOf(_cursor.FocusedTrack ?? default);
+        var track = Project.TrackOf(_session.Cursor.FocusedTrack ?? default);
         if (track is null) return false;
 
         var shift = args.State.HasFlag(Gdk.ModifierType.ShiftMask);

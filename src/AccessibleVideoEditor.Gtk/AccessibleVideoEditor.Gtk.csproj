@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <ProjectReference Include="..\AccessibleVideoEditor.App\AccessibleVideoEditor.App.csproj" />
     <ProjectReference Include="..\AccessibleVideoEditor.Core\AccessibleVideoEditor.Core.csproj" />
     <ProjectReference Include="..\AccessibleVideoEditor.Speech\AccessibleVideoEditor.Speech.csproj" />
     <ProjectReference Include="..\AccessibleVideoEditor.Playback\AccessibleVideoEditor.Playback.csproj" />

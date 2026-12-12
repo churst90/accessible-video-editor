@@ -43,7 +43,7 @@ public sealed partial class MainWindow
     /// </summary>
     private (Source Source, double At)? SourceUnderCursor()
     {
-        if (_session.Map.ToSource(_cursor.ProgrammeTime) is not { } point) return null;
+        if (_session.Map.ToSource(_session.Cursor.ProgrammeTime) is not { } point) return null;
 
         return Project.SourceOf(point.Source) is { } source ? (source, point.Time) : null;
     }
@@ -123,10 +123,9 @@ public sealed partial class MainWindow
 
                     done = count;
 
-                    GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+                    _ui.Post(() =>
                     {
                         Announce($"{done} of {total}", urgent: false);
-                        return false;
                     });
                 })).ConfigureAwait(true);
 
@@ -199,7 +198,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        _cursor.MoveTo(programmeTime);
+        _session.Cursor.MoveTo(programmeTime);
         Refresh();
 
         Announce($"{Timecode.Speak(programmeTime)}, {shot.Label}", urgent: true);

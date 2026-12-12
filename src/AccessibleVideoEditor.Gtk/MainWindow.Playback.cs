@@ -40,7 +40,7 @@ public sealed partial class MainWindow
         if (position > 0)
         {
             _followingPlayback = true;
-            _cursor.MoveTo(position, CursorMoveCause.Playback);
+            _session.Cursor.MoveTo(position, CursorMoveCause.Playback);
             _followingPlayback = false;
 
             UpdateStatusLine();
@@ -73,7 +73,7 @@ public sealed partial class MainWindow
         if (_player.IsPlaying)
         {
             _player.Pause();
-            Announce($"paused at {Timecode.FormatShort(_cursor.ProgrammeTime)}", urgent: true);
+            Announce($"paused at {Timecode.FormatShort(_session.Cursor.ProgrammeTime)}", urgent: true);
             return;
         }
 
@@ -81,7 +81,7 @@ public sealed partial class MainWindow
 
         _playbackAnnouncer.Reset();
 
-        var started = _player.Play(_cursor.ProgrammeTime);
+        var started = _player.Play(_session.Cursor.ProgrammeTime);
 
         if (started is null)
         {
@@ -91,7 +91,7 @@ public sealed partial class MainWindow
 
         // Cards, holes and pauses have nothing to play, so preview skips them.
         // Say so rather than appearing to start somewhere else for no reason.
-        Announce(started.Value > _cursor.ProgrammeTime + 0.05
+        Announce(started.Value > _session.Cursor.ProgrammeTime + 0.05
             ? $"skipping to {Timecode.FormatShort(started.Value)}, nothing to preview before it"
             : "playing", urgent: true);
     }
@@ -140,8 +140,8 @@ public sealed partial class MainWindow
     {
         if (!_player.IsAvailable || !EnsureLoaded()) return;
 
-        var from = Math.Max(0, _cursor.ProgrammeTime - 1.5);
-        var to = Math.Min(_session.Map.Duration, _cursor.ProgrammeTime + 1.5);
+        var from = Math.Max(0, _session.Cursor.ProgrammeTime - 1.5);
+        var to = Math.Min(_session.Map.Duration, _session.Cursor.ProgrammeTime + 1.5);
 
         Announce("auditioning", urgent: true);
         _ = _player.PlayRangeAsync(from, to);
@@ -157,9 +157,9 @@ public sealed partial class MainWindow
         // A click at every segment boundary, so holding an arrow key down lets
         // you hear the shape of the edit going past.
         if (Project.Settings.Earcons
-            && _cursor.FocusedTrack is { } focused
+            && _session.Cursor.FocusedTrack is { } focused
             && TrackProbe.Segments(Project, _session.Map, focused)
-                .Any(seg => Math.Abs(seg.Start - _cursor.ProgrammeTime) < 0.02))
+                .Any(seg => Math.Abs(seg.Start - _session.Cursor.ProgrammeTime) < 0.02))
         {
             _announcer.Earcon(Earcon.Boundary);
         }
@@ -170,6 +170,6 @@ public sealed partial class MainWindow
         if (Project.Sources.Any(source => !System.IO.File.Exists(ResolvePath(source)))) return;
 
         _player.Load(MpvEdl.Build(Project, _session.Map));
-        _player.Scrub(_cursor.ProgrammeTime, Project.Settings.AudioScrubLength);
+        _player.Scrub(_session.Cursor.ProgrammeTime, Project.Settings.AudioScrubLength);
     }
 }

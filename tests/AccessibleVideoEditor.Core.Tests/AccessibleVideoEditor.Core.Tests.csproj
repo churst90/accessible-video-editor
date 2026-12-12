@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\AccessibleVideoEditor.App\AccessibleVideoEditor.App.csproj" />
     <ProjectReference Include="..\..\src\AccessibleVideoEditor.Core\AccessibleVideoEditor.Core.csproj" />
     <ProjectReference Include="..\..\src\AccessibleVideoEditor.Vision\AccessibleVideoEditor.Vision.csproj" />
     <ProjectReference Include="..\..\src\AccessibleVideoEditor.Audio\AccessibleVideoEditor.Audio.csproj" />

@@ -104,12 +104,9 @@ public sealed class StreamView
         });
     }
 
-    private static void OnUiThread(System.Action action) =>
-        GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
-        {
-            action();
-            return false;
-        });
+    private static readonly GLibScheduler Ui = new();
+
+    private static void OnUiThread(System.Action action) => Ui.Post(action);
 
     // ---- widgets -----------------------------------------------------------
 

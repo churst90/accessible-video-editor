@@ -76,7 +76,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void ChooseChannel()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track)
         {
             Announce("no track focused", urgent: true);
             return;
@@ -105,7 +105,7 @@ public sealed partial class MainWindow
 
     private void ChooseDevice()
     {
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track)
         {
             Announce("no track focused", urgent: true);
             return;
@@ -209,7 +209,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track
             || track.AcceptsInput != TrackInput.Camera)
         {
             Announce("focus a video track first; the viewfinder needs a camera", urgent: true);
@@ -318,7 +318,7 @@ public sealed partial class MainWindow
             await Task.Delay(700).ConfigureAwait(true);
         }
 
-        _recordingFrom = _cursor.ProgrammeTime;
+        _recordingFrom = _session.Cursor.ProgrammeTime;
 
         foreach (var (track, device) in devices)
         {
@@ -376,10 +376,9 @@ public sealed partial class MainWindow
                 results.Add((await session.StopAsync().ConfigureAwait(false), track));
             }
 
-            GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
+            _ui.Post(() =>
             {
                 OnRecordingFinished(results);
-                return false;
             });
         });
     }
@@ -421,7 +420,7 @@ public sealed partial class MainWindow
             };
 
             Project.Sources.Add(media);
-            _dirty = true;
+            _session.Dirty = true;
 
             first ??= media;
             length = Math.Max(length, duration);
@@ -487,7 +486,7 @@ public sealed partial class MainWindow
             return;
         }
 
-        if (Project.TrackOf(_cursor.FocusedTrack ?? default) is not { } track)
+        if (Project.TrackOf(_session.Cursor.FocusedTrack ?? default) is not { } track)
         {
             Announce("no track focused", urgent: true);
             return;
@@ -512,11 +511,7 @@ public sealed partial class MainWindow
         _levels.Start(
             sourceId,
             level => _lastLevelDb = level,
-            error => GLib.Functions.IdleAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, () =>
-            {
-                Announce($"monitoring failed: {error}", urgent: true);
-                return false;
-            }));
+            error => _ui.Post(() => Announce($"monitoring failed: {error}", urgent: true)));
 
         if (!_levels.IsRunning)
         {
@@ -525,7 +520,7 @@ public sealed partial class MainWindow
         }
 
         // The tick is driven from the UI thread so it cannot outlive the mode.
-        _meterTick = GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT, 120, OnMeterTick);
+        _meterTick = _ui.Every(TimeSpan.FromMilliseconds(120), OnMeterTick);
 
         Announce($"monitoring {track.Name}. Shift F9 to stop", urgent: true);
     }
@@ -558,11 +553,8 @@ public sealed partial class MainWindow
 
     private void StopMonitoring()
     {
-        if (_meterTick != 0)
-        {
-            GLib.Functions.SourceRemove(_meterTick);
-            _meterTick = 0;
-        }
+        _meterTick?.Stop();
+        _meterTick = null;
 
         _levels.Stop();
         Announce($"monitoring off. {_meter.Summarise()}", urgent: true);
