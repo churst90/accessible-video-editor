@@ -169,7 +169,7 @@ public class MediaPathsTests : IDisposable
         Assert.Equal(movedA, MediaPaths.Resolve(project, a));
         Assert.Equal(movedB, MediaPaths.Resolve(project, b));
         Assert.Equal("../drive/a.mkv", a.Path);
-        Assert.Equal("found 2 of 3; still missing c.png", result.Describe());
+        Assert.Equal("found 2 of 3. Still missing c.png. Control Alt M again searches another folder", result.Describe());
     }
 
     [Fact]
@@ -183,19 +183,38 @@ public class MediaPathsTests : IDisposable
         var day1 = Touch("backup", "day1", "a.mkv");
         var day2 = Touch("backup", "day2", "a.mkv");
 
-        MediaPaths.Relink(project, [first, second], MediaPaths.Index(Path.Combine(_directory, "backup")));
+        var result = MediaPaths.Relink(project, [first, second], MediaPaths.Index(Path.Combine(_directory, "backup")));
 
         Assert.Equal(day1, MediaPaths.Resolve(project, first));
         Assert.Equal(day2, MediaPaths.Resolve(project, second));
+        Assert.Equal(0, result.Guessed);
+    }
+
+    [Fact]
+    public void Two_equally_good_matches_are_a_guess_and_say_so()
+    {
+        var project = InFolder("project");
+        var source = new Source { Id = Ids.NewSource(), Path = "media/a.mkv" };
+        project.Sources.Add(source);
+
+        var first = Touch("backup", "one", "a.mkv");
+        Touch("backup", "two", "a.mkv");
+
+        var result = MediaPaths.Relink(project, [source], MediaPaths.Index(Path.Combine(_directory, "backup")));
+
+        Assert.Equal(first, MediaPaths.Resolve(project, source));
+        Assert.Equal(1, result.Guessed);
+        Assert.Equal("found a.mkv. One had two files of that name; check it in the media bin", result.Describe());
     }
 
     [Theory]
     [InlineData(0, 0, "no media is missing")]
     [InlineData(1, 0, "found a.mkv")]
     [InlineData(3, 0, "found all 3")]
-    [InlineData(0, 1, "did not find it there")]
-    [InlineData(0, 2, "found none of the 2 there")]
-    [InlineData(1, 2, "found 1 of 3; still missing a.mkv, a.mkv")]
+    [InlineData(0, 1, "did not find a.mkv in that folder")]
+    [InlineData(0, 2, "found none of the 2 files in that folder")]
+    [InlineData(1, 2, "found 1 of 3. Still missing a.mkv, a.mkv. Control Alt M again searches another folder")]
+    [InlineData(1, 5, "found 1 of 6. Still missing a.mkv, a.mkv, a.mkv and 2 more. Control Alt M again searches another folder")]
     public void The_result_says_what_was_found_and_names_what_was_not(int relinked, int missing, string expected)
     {
         Source One() => new() { Id = Ids.NewSource(), Path = "media/a.mkv" };
@@ -205,6 +224,34 @@ public class MediaPathsTests : IDisposable
             [.. Enumerable.Range(0, missing).Select(_ => One())]);
 
         Assert.Equal(expected, result.Describe());
+    }
+
+    [Fact]
+    public void Several_guesses_are_counted()
+    {
+        var result = new RelinkResult([new Source { Id = Ids.NewSource(), Path = "a.mkv" }, new Source { Id = Ids.NewSource(), Path = "b.mkv" }], [], Guessed: 2);
+
+        Assert.Equal("found all 2. 2 had two files of that name; check them in the media bin", result.Describe());
+    }
+
+    [Fact]
+    public void Names_written_on_Windows_are_spoken_as_the_file_name_alone()
+    {
+        var source = new Source { Id = Ids.NewSource(), Path = @"C:\Users\me\clip.mp4" };
+
+        Assert.Equal("clip.mp4", MediaPaths.FileName(source));
+        Assert.Equal("Choose a folder to search for clip.mp4", MediaPaths.SearchTitle([source]));
+        Assert.Equal("clip.mp4 is missing. Control Alt M looks for it", MediaPaths.MissingNote([source]));
+    }
+
+    [Fact]
+    public void Several_missing_are_counted_rather_than_named()
+    {
+        Source One() => new() { Id = Ids.NewSource(), Path = "a.mkv" };
+
+        Assert.Equal("Choose a folder to search for 3 missing files", MediaPaths.SearchTitle([One(), One(), One()]));
+        Assert.Equal("2 media files are missing. Control Alt M looks for them", MediaPaths.MissingNote([One(), One()]));
+        Assert.Equal(string.Empty, MediaPaths.MissingNote([]));
     }
 
     [Fact]

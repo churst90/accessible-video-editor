@@ -374,6 +374,12 @@ public sealed partial class MainWindow
     /// </summary>
     private void FindMissingMedia()
     {
+        if (_relinking)
+        {
+            Announce("already searching", urgent: true);
+            return;
+        }
+
         var missing = MediaPaths.Missing(Project);
 
         if (missing.Count == 0)
@@ -382,14 +388,16 @@ public sealed partial class MainWindow
             return;
         }
 
+        // The title is the only prompt the chooser has, so it says what to do.
         var dialog = Gtk_.FileChooserNative.New(
-            missing.Count == 1
-                ? $"Look for {System.IO.Path.GetFileName(missing[0].Path)} in which folder"
-                : $"Look for {missing.Count} missing files in which folder",
-            _window, Gtk_.FileChooserAction.SelectFolder, "Search", "Cancel");
+            MediaPaths.SearchTitle(missing), _window, Gtk_.FileChooserAction.SelectFolder, "Search", "Cancel");
+
+        dialog.SetModal(true);
 
         dialog.OnResponse += (chooser, args) =>
         {
+            _openDialog = null;
+
             if (args.ResponseId != (int)Gtk_.ResponseType.Accept) return;
             if (dialog.GetFile()?.GetPath() is { } folder) _ = RelinkFrom(folder);
         };
@@ -398,46 +406,71 @@ public sealed partial class MainWindow
         dialog.Show();
     }
 
+    /// <summary>
+    /// Searches off the UI thread. A quick search says only what it found; a
+    /// slow one says it is searching after a moment, and again every few
+    /// seconds, so a whole drive is never searched in silence.
+    /// </summary>
     private async Task RelinkFrom(string folder)
     {
-        Announce($"searching {System.IO.Path.GetFileName(folder)}", urgent: true);
-
-        ILookup<string, string> found;
+        _relinking = true;
 
         try
         {
-            found = await Task.Run(() => MediaPaths.Index(folder)).ConfigureAwait(true);
+            var search = Task.Run(() => MediaPaths.Index(folder));
+
+            if (await Task.WhenAny(search, Task.Delay(400)).ConfigureAwait(true) != search)
+            {
+                var name = System.IO.Path.GetFileName(folder.TrimEnd('/', '\\'));
+                Announce($"searching {(name.Length > 0 ? name : folder)}", urgent: false);
+
+                while (await Task.WhenAny(search, Task.Delay(5000)).ConfigureAwait(true) != search)
+                {
+                    Announce("still searching", urgent: false);
+                }
+            }
+
+            var found = await search.ConfigureAwait(true);
+            var relinked = false;
+
+            Apply("find missing media", p =>
+            {
+                var result = MediaPaths.Relink(p, MediaPaths.Missing(p), found);
+                relinked = result.Relinked.Count > 0;
+
+                return relinked ? EditResult.Ok(result.Describe()) : EditResult.NoChange(result.Describe());
+            });
+
+            if (!relinked) return;
+
+            // Waveforms for what was found: they were skipped while it was missing.
+            _waveformsRequested.Clear();
+            RebuildMediaRows();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            Announce($"could not search it. {exception.Message}", urgent: true);
-            return;
+            Announce("could not read that folder", urgent: true);
         }
-
-        Apply("find missing media", p =>
+        catch (Exception exception)
         {
-            var result = MediaPaths.Relink(p, MediaPaths.Missing(p), found);
-
-            return result.Relinked.Count > 0
-                ? EditResult.Ok(result.Describe())
-                : EditResult.NoChange(result.Describe());
-        });
-
-        // Waveforms for what was found: they were skipped while it was missing.
-        _waveformsRequested.Clear();
-        RebuildMediaRows();
+            // Fire and forget: anything not caught here would end in silence.
+            Announce($"could not search. {exception.Message}", urgent: true);
+        }
+        finally
+        {
+            _relinking = false;
+        }
     }
+
+    private bool _relinking;
 
     /// <summary>
     /// Added to what opening a project says, so missing media is heard before
     /// playback fails on it.
     /// </summary>
-    private string MissingMediaNote() => MediaPaths.Missing(Project) switch
-    {
-        [] => string.Empty,
-        [var one] => $". {System.IO.Path.GetFileName(one.Path)} is missing; Control Alt M looks for it",
-        var many => $". {many.Count} media files are missing; Control Alt M looks for them",
-    };
+    private string MissingMediaNote() => MediaPaths.MissingNote(MediaPaths.Missing(Project)) is { Length: > 0 } note
+        ? $". {note}"
+        : string.Empty;
 
     private async Task ImportAsync(string path)
     {
@@ -456,8 +489,16 @@ public sealed partial class MainWindow
             : $"could not import. {result.Summary}", urgent: true);
     }
 
+    /// <summary>
+    /// Keeps the selected row, and focus if it was in the list: removing the
+    /// focused row otherwise drops focus to the window, and the screen reader
+    /// reads the window title instead of the row.
+    /// </summary>
     private void RebuildMediaRows()
     {
+        var selected = _mediaList.GetSelectedRow()?.GetIndex();
+        var focused = _mediaList.GetFocusChild() is not null;
+
         while (_mediaList.GetRowAtIndex(0) is { } row) _mediaList.Remove(row);
 
         if (Project.Sources.Count == 0)
@@ -468,7 +509,13 @@ public sealed partial class MainWindow
 
         foreach (var source in Project.Sources)
         {
-            _mediaList.Append(Row(MediaImporter.Describe(source)));
+            _mediaList.Append(Row(MediaImporter.Describe(source, missing: !File.Exists(ResolvePath(source)))));
+        }
+
+        if (selected is { } index && _mediaList.GetRowAtIndex(index) is { } again)
+        {
+            _mediaList.SelectRow(again);
+            if (focused) again.GrabFocus();
         }
     }
 

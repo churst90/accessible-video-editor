@@ -101,27 +101,55 @@ public static class MediaPaths
     {
         var relinked = new List<Source>();
         var still = new List<Source>();
+        var guessed = 0;
 
         foreach (var source in missing)
         {
-            var name = Path.GetFileName(Native(source.Path));
-            var best = found[name]
+            var candidates = found[FileName(source)]
                 .OrderByDescending(candidate => SharedTail(candidate, Native(source.Path)))
                 .ThenBy(candidate => candidate, StringComparer.Ordinal)
-                .FirstOrDefault();
+                .ToList();
 
-            if (best is null)
+            if (candidates.Count == 0)
             {
                 still.Add(source);
                 continue;
             }
 
-            Link(project, source, best);
+            // Two equally good matches: the choice is a guess, and is said to be.
+            if (candidates.Count > 1
+                && SharedTail(candidates[0], Native(source.Path)) == SharedTail(candidates[1], Native(source.Path)))
+            {
+                guessed++;
+            }
+
+            Link(project, source, candidates[0]);
             relinked.Add(source);
         }
 
-        return new RelinkResult(relinked, still);
+        return new RelinkResult(relinked, still, guessed);
     }
+
+    /// <summary>A source's file name, whichever platform wrote its path.</summary>
+    public static string FileName(Source source) => Path.GetFileName(source.Path.Replace('\\', '/'));
+
+    /// <summary>The title of the folder chooser, which is the only prompt it has.</summary>
+    public static string SearchTitle(IReadOnlyList<Source> missing) => missing.Count == 1
+        ? $"Choose a folder to search for {FileName(missing[0])}"
+        : $"Choose a folder to search for {missing.Count} missing files";
+
+    /// <summary>What opening a project adds when media is missing; empty when none is.</summary>
+    public static string MissingNote(IReadOnlyList<Source> missing) => missing.Count switch
+    {
+        0 => string.Empty,
+        1 => $"{FileName(missing[0])} is missing. Control Alt M looks for it",
+        _ => $"{missing.Count} media files are missing. Control Alt M looks for them",
+    };
+
+    /// <summary>The first few names and how many more, so a long list never runs on.</summary>
+    public static string Names(IReadOnlyList<Source> sources, int most = 3) => sources.Count <= most
+        ? string.Join(", ", sources.Select(FileName))
+        : $"{string.Join(", ", sources.Take(most).Select(FileName))} and {sources.Count - most} more";
 
     /// <summary>How many trailing folder names two paths share, file name included.</summary>
     private static int SharedTail(string a, string b)
@@ -146,23 +174,36 @@ public static class MediaPaths
         Path.DirectorySeparatorChar == '/' ? stored.Replace('\\', '/') : stored;
 }
 
-public sealed record RelinkResult(IReadOnlyList<Source> Relinked, IReadOnlyList<Source> StillMissing)
+/// <param name="Guessed">How many were found more than once, equally well, so one was picked.</param>
+public sealed record RelinkResult(IReadOnlyList<Source> Relinked, IReadOnlyList<Source> StillMissing, int Guessed = 0)
 {
+    /// <summary>
+    /// Full stops rather than semicolons between clauses: a screen reader at
+    /// its default punctuation level reads a semicolon as nothing at all.
+    /// </summary>
     public string Describe()
     {
         var total = Relinked.Count + StillMissing.Count;
 
         if (total == 0) return "no media is missing";
-        if (Relinked.Count == 0) return total == 1 ? "did not find it there" : $"found none of the {total} there";
+
+        if (Relinked.Count == 0)
+        {
+            return total == 1
+                ? $"did not find {MediaPaths.FileName(StillMissing[0])} in that folder"
+                : $"found none of the {total} files in that folder";
+        }
 
         var found = StillMissing.Count == 0
-            ? total == 1 ? $"found {Name(Relinked[0])}" : $"found all {total}"
-            : $"found {Relinked.Count} of {total}";
+            ? total == 1 ? $"found {MediaPaths.FileName(Relinked[0])}" : $"found all {total}"
+            : $"found {Relinked.Count} of {total}. Still missing {MediaPaths.Names(StillMissing)}. "
+              + "Control Alt M again searches another folder";
 
-        return StillMissing.Count == 0
-            ? found
-            : $"{found}; still missing {string.Join(", ", StillMissing.Select(Name))}";
+        return Guessed switch
+        {
+            0 => found,
+            1 => $"{found}. One had two files of that name; check it in the media bin",
+            _ => $"{found}. {Guessed} had two files of that name; check them in the media bin",
+        };
     }
-
-    private static string Name(Source source) => Path.GetFileName(source.Path.Replace('\\', '/'));
 }

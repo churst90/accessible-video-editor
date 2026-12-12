@@ -74,9 +74,10 @@ public sealed class MediaImporter(FfmpegProbe? probe = null)
     }
 
     /// <summary>What the announcer says after an import.</summary>
-    public static string Describe(Source source)
+    /// <param name="missing">Said straight after the name, before the details that are no longer true of anything.</param>
+    public static string Describe(Source source, bool missing = false)
     {
-        var name = Path.GetFileName(source.Path);
+        var name = MediaPaths.FileName(source) + (missing ? ", missing" : string.Empty);
 
         return source.Kind switch
         {

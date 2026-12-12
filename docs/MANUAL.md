@@ -458,7 +458,11 @@ Media is stored relative to the project folder, with the last place it was found
 
 Save as re-points every file at the new folder.
 
-Opening a project says how many files are missing. `Ctrl+Alt+M` asks for a folder and looks under it, including subfolders, for every missing file by name. If two files share a name, the one in the matching subfolder wins. It says what it found and names what it did not. One undo puts every path back.
+Opening a project says how many files are missing, and each missing file says "missing" after its name in the media bin. `Ctrl+Alt+M` asks for a folder and looks under it, including subfolders, for every missing file by name.
+- A quick search says only what it found. A slow one says "searching" after a moment and "still searching" every five seconds.
+- If two files share a name, the one in the matching subfolder wins. If neither matches better, it picks one and says to check it in the media bin.
+- It names up to three files it did not find. Run it again on another folder for the rest.
+- One undo puts every path back.
 
 ## Marking, finding and reviewing
 
