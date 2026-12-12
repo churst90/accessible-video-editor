@@ -82,6 +82,7 @@ public sealed class DependenciesTests
 
         // Still in the full report, which is where someone looks on purpose.
         Assert.Contains("Whisper model was not found.", Dependencies.Report([model]));
+        Assert.StartsWith("Everything the editor needs is installed.", Dependencies.Report([model]), StringComparison.Ordinal);
     }
 
     [Fact]

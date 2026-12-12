@@ -117,7 +117,7 @@ public static class Dependencies
     {
         statuses ??= Check(tools);
         var list = statuses.ToList();
-        var missing = list.Count(s => !s.Found && !s.Optional);
+        var missing = list.Count(s => !s.Found && !s.Optional && !s.FetchesItself);
 
         var head = missing == 0
             ? "Everything the editor needs is installed."
