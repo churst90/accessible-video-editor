@@ -124,27 +124,37 @@ public static partial class EdlReader
                 }
 
                 case "hole":
-                    project.Spine.Add(new HoleElement
+                {
+                    // Overlays attach to holes and pauses too: the writer anchors
+                    // them there, and skipping on to the next span would move them.
+                    var hole = new HoleElement
                     {
                         Id = Ids.NewElement(),
                         Length = Num(args, "dur", 5),
                         Note = quoted,
                         Enabled = enabled,
                         TransitionIn = pendingTransition,
-                    });
+                    };
                     pendingTransition = null;
+                    project.Spine.Add(hole);
+                    AttachPending(project, pendingDirectives, hole);
                     break;
+                }
 
                 case "pause":
-                    project.Spine.Add(new PauseElement
+                {
+                    var pause = new PauseElement
                     {
                         Id = Ids.NewElement(),
                         Length = Num(args, "dur", 0.8),
                         Enabled = enabled,
                         TransitionIn = pendingTransition,
-                    });
+                    };
                     pendingTransition = null;
+                    project.Spine.Add(pause);
+                    AttachPending(project, pendingDirectives, pause);
                     break;
+                }
 
                 case "music":
                 {
@@ -235,6 +245,9 @@ public static partial class EdlReader
                             ? double.Parse(gain, CultureInfo.InvariantCulture)
                             : null,
                         AudioTrack = (int)Num(args, "atrack", 0),
+                        Fit = Enum.TryParse<FitMode>(args.GetValueOrDefault("fit"), ignoreCase: true, out var fit)
+                            ? fit
+                            : FitMode.Auto,
                         Start = new TimeAnchor(element.Id),
                         End = new TimeAnchor(element.Id, element.Duration),
                     });
