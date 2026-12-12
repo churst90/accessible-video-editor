@@ -156,4 +156,15 @@ public partial class WiringTests
 
         Assert.Empty(taken);
     }
+
+    [Fact]
+    public void Every_edit_session_marks_the_project_unsaved()
+    {
+        // The window builds its sessions in one place, which hooks every
+        // change to the unsaved flag. A session made anywhere else would
+        // bring back edits that are never autosaved and are discarded unasked.
+        var made = Regex.Matches(GtkSource(), @"new EditSession\(").Count;
+
+        Assert.Equal(1, made);
+    }
 }

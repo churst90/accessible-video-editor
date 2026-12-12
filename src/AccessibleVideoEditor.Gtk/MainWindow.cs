@@ -78,6 +78,9 @@ public sealed partial class MainWindow
     private SdlAudioOutput? _audio;
     private Gtk_.FileChooserNative? _openDialog;
     private bool _rendering;
+
+    /// <summary>Long enough for the window title to have been read first.</summary>
+    private const uint StartupCheckDelayMs = 2000;
     private TranscriptDocument _transcriptDocument = null!;
     private int _lastAnnouncedLine = -1;
     private int _editingLine = -1;
@@ -110,7 +113,7 @@ public sealed partial class MainWindow
 
     public MainWindow(Gtk_.Application application)
     {
-        _session = new EditSession(DemoProject.Create());
+        _session = NewSession(DemoProject.Create());
         _cursor.FocusedTrack = _session.Project.ProgrammeTrack.Id;
 
         _window = Gtk_.ApplicationWindow.New(application);
@@ -199,6 +202,20 @@ public sealed partial class MainWindow
 
         Refresh();
         FocusPane(Pane.Timeline, silent: true);
+
+        // Said once, after the screen reader has finished with the window
+        // title, and only when something is missing. Silence means all is well.
+        GLib.Functions.TimeoutAdd(GLib.Constants.PRIORITY_DEFAULT_IDLE, StartupCheckDelayMs, () =>
+        {
+            var missing = Dependencies.SpokenSummary(tools: _settings.Tools);
+
+            if (missing.Length > 0)
+            {
+                Announce($"{missing} Control Shift F1 says how to install it.", urgent: false);
+            }
+
+            return false;
+        });
 
         // 100 ms is fine: announcements are on boundary crossings, not on the
         // tick, so the poll only has to be finer than a segment.
@@ -680,20 +697,6 @@ public sealed partial class MainWindow
     /// </summary>
     private void ShowAbout()
     {
-        var dialog = Gtk_.Window.New();
-        dialog.Title = $"About {AboutInfo.Name}";
-        dialog.Modal = true;
-        dialog.TransientFor = _window;
-        dialog.SetDefaultSize(560, 420);
-
-        var box = Gtk_.Box.New(Gtk_.Orientation.Vertical, 10);
-        box.MarginTop = 16; box.MarginBottom = 16; box.MarginStart = 16; box.MarginEnd = 16;
-
-        var heading = Gtk_.Label.New($"{AboutInfo.Name} {AboutInfo.Version}");
-        heading.Xalign = 0;
-        heading.AddCssClass("pane-heading");
-        box.Append(heading);
-
         var lines = new List<string>
         {
             AboutInfo.Tagline,
@@ -710,11 +713,57 @@ public sealed partial class MainWindow
             ? ["  Crypto addresses are not set yet."]
             : crypto.Select(c => $"  {c.Coin}: {c.Address}"));
 
+        ShowText(
+            $"About {AboutInfo.Name}",
+            $"{AboutInfo.Name} {AboutInfo.Version}",
+            string.Join('\n', lines),
+            AboutInfo.Speak());
+    }
+
+    /// <summary>
+    /// What is installed, what is missing, and the command for each missing
+    /// thing - as selectable text, because a command read out is one you then
+    /// have to type from memory.
+    /// </summary>
+    private void ShowDependencies()
+    {
+        var statuses = Dependencies.Check(_settings.Tools);
+        var missing = statuses.Count(s => !s.Found && !s.Optional);
+
+        ShowText(
+            "What is installed",
+            "What is installed",
+            Dependencies.Report(statuses, _settings.Tools),
+            missing == 0
+                ? "Everything the editor needs is installed. The details follow."
+                : $"{missing} required {(missing == 1 ? "item is" : "items are")} missing. The details follow.");
+    }
+
+    /// <summary>
+    /// A read-only page of text in its own window, focused so a screen reader
+    /// starts reading it, and closed with Escape.
+    /// </summary>
+    private void ShowText(string title, string heading, string body, string spoken)
+    {
+        var dialog = Gtk_.Window.New();
+        dialog.Title = title;
+        dialog.Modal = true;
+        dialog.TransientFor = _window;
+        dialog.SetDefaultSize(560, 420);
+
+        var box = Gtk_.Box.New(Gtk_.Orientation.Vertical, 10);
+        box.MarginTop = 16; box.MarginBottom = 16; box.MarginStart = 16; box.MarginEnd = 16;
+
+        var label = Gtk_.Label.New(heading);
+        label.Xalign = 0;
+        label.AddCssClass("pane-heading");
+        box.Append(label);
+
         var text = Gtk_.TextView.New();
         text.Editable = false;
         text.AcceptsTab = false;
         text.WrapMode = Gtk_.WrapMode.Word;
-        text.GetBuffer().SetText(string.Join('\n', lines), -1);
+        text.GetBuffer().SetText(body, -1);
 
         var scroller = Gtk_.ScrolledWindow.New();
         scroller.SetChild(text);
@@ -741,7 +790,7 @@ public sealed partial class MainWindow
         dialog.Present();
 
         text.GrabFocus();
-        Announce(AboutInfo.Speak(), urgent: true);
+        Announce(spoken, urgent: true);
     }
 
     /// <summary>
@@ -1021,7 +1070,6 @@ public sealed partial class MainWindow
     {
         var result = _session.Apply(label, (project, _) => operation(project));
 
-        if (result.Changed) _dirty = true;
         Refresh();
         Announce(result.Announce(), urgent: true);
     }

@@ -28,27 +28,8 @@ public sealed class WhisperModels
 
     public bool IsInstalled => File.Exists(ModelPath);
 
-    /// <summary>
-    /// The one place the platform data directory is decided, so it can be
-    /// swapped for the shared application paths later.
-    /// </summary>
-    public static string DefaultDirectory()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "videoedit", "models");
-        }
-
-        var data = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-
-        if (string.IsNullOrWhiteSpace(data))
-        {
-            data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share");
-        }
-
-        return Path.Combine(data, "videoedit", "models");
-    }
+    /// <summary>Under the application's own data directory, with everything else it keeps.</summary>
+    public static string DefaultDirectory() => AccessibleVideoEditor.Core.Platform.AppPaths.Current.ModelsDirectory;
 
     /// <summary>
     /// Downloads the model if it is missing and returns its path. Progress is

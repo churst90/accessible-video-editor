@@ -1,3 +1,5 @@
+using AccessibleVideoEditor.Core.Platform;
+using AccessibleVideoEditor.Core.Settings;
 using AccessibleVideoEditor.Engine;
 
 namespace AccessibleVideoEditor.Core.Tests;
@@ -66,6 +68,33 @@ public sealed class DependenciesTests
 
         Assert.Contains("libmpv is missing. There is no preview.", summary);
         Assert.Contains("claude is missing but optional.", summary);
+    }
+
+    [Fact]
+    public void Something_the_editor_fetches_itself_is_not_announced_as_missing()
+    {
+        var model = new DependencyStatus("Whisper model", false, false, string.Empty, "No words.", "transcribe")
+        {
+            FetchesItself = true,
+        };
+
+        Assert.Equal(string.Empty, Dependencies.SpokenSummary([model]));
+
+        // Still in the full report, which is where someone looks on purpose.
+        Assert.Contains("Whisper model was not found.", Dependencies.Report([model]));
+    }
+
+    [Fact]
+    public void The_model_is_fetched_by_the_editor_and_lives_under_its_data_directory()
+    {
+        var status = Dependencies.Check(
+            new ToolPaths(),
+            new WhisperModels(Path.Combine(Path.GetTempPath(), $"ave-nomodel-{Guid.NewGuid():N}")))
+            .Single(s => s.Name == "Whisper model");
+
+        Assert.False(status.Found);
+        Assert.True(status.FetchesItself);
+        Assert.Equal(AppPaths.Current.ModelsDirectory, WhisperModels.DefaultDirectory());
     }
 
     [Fact]

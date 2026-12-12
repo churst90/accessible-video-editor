@@ -53,6 +53,9 @@ public static class CommandRegistry
             "Everything, grouped. F1 lists only the view you are in."),
         new("help.about", "About this application", "Ctrl+F1", CommandGroup.Application, KeyOrigin.Windows,
             "Version, credits, and how to support the work."),
+        new("help.dependencies", "What is installed", "Ctrl+Shift+F1", CommandGroup.Application, KeyOrigin.Invented,
+            "ffmpeg, the player, sound, the speech model and Claude: which are here, what stops working "
+            + "without each, and the command that installs it."),
 
         new("render.master", "Render master", "F2", CommandGroup.Output, KeyOrigin.Invented,
             "1080p plus captions. Blocked while holes remain.", Alternate: "Ctrl+M"),
@@ -259,6 +262,10 @@ public static class CommandRegistry
         new("group.list", "Groups", "Ctrl+Alt+G", CommandGroup.Editing, KeyOrigin.Invented,
             "Collapse, expand, rename, ungroup or delete. Enter goes to one.",
             Context: CommandContext.Timeline),
+        new("media.transcribe", "Transcribe and insert", "T", CommandGroup.Media, KeyOrigin.Invented,
+            "Inserts the selected source at the cursor as sentences, so it can be edited by what was said. "
+            + "The first time downloads the speech model, about 574 megabytes. T again stops.",
+            Context: CommandContext.MediaBin),
         new("subclip.create", "Make a subclip", "U", CommandGroup.Media, KeyOrigin.Premiere,
             "Names the marked range of this source. Premiere uses Ctrl+U; plain letters are safe in the bin.",
             Context: CommandContext.MediaBin),

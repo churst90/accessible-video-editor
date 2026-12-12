@@ -90,6 +90,69 @@ public class AssemblyTests
         Assert.False(EditOperations.InsertSource(project, Ids.NewSource(), 0).Changed);
     }
 
+    // ---- transcribed insert -----------------------------------------------
+
+    private static SpanElement Sentence(SourceId source, double from, double to, string text, params Word[] words) =>
+        new() { Id = Ids.NewElement(), Source = source, SourceIn = from, SourceOut = to, Text = text, Words = [.. words] };
+
+    [Fact]
+    public void A_transcribed_source_goes_in_as_its_sentences_and_keeps_every_second()
+    {
+        var project = TwoSegments(out _);
+        var talk = new Source { Id = Ids.NewSource(), Path = "talk.mkv", Duration = 12 };
+        project.Sources.Add(talk);
+
+        // Out of order, with pauses before, between and after.
+        var result = EditOperations.InsertTranscribed(project, talk.Id,
+        [
+            Sentence(talk.Id, 6, 9, "Second one.", new Word("Second", 6, 6.5)),
+            Sentence(talk.Id, 1, 4, "First one.", new Word("First", 1, 1.4)),
+        ], programmeTime: 5);
+
+        Assert.True(result.Changed);
+        Assert.Equal("inserted talk.mkv as 2 sentences, " + Timecode.Speak(12), result.Description);
+        Assert.Equal(10 + 12, TimelineMap.Build(project).Duration, 3);
+
+        var inserted = project.Spine.OfType<SpanElement>().Where(s => s.Source == talk.Id).ToList();
+        Assert.Equal(["First one.", "Second one."], inserted.Select(s => s.Text));
+        Assert.Equal((0.0, 6.0), (inserted[0].SourceIn, inserted[0].SourceOut));
+        Assert.Equal((6.0, 12.0), (inserted[1].SourceIn, inserted[1].SourceOut));
+        Assert.Equal("First", Assert.Single(inserted[0].Words).Text);
+
+        // Between the two segments that were already there.
+        Assert.Equal(["sentence 0", "First one.", "Second one.", "sentence 1"],
+            project.Spine.OfType<SpanElement>().Select(s => s.Text));
+    }
+
+    [Fact]
+    public void A_transcription_that_runs_past_the_probed_length_is_not_cut_short()
+    {
+        var project = TwoSegments(out _);
+        var talk = new Source { Id = Ids.NewSource(), Path = "talk.mkv", Duration = 0 };
+        project.Sources.Add(talk);
+
+        EditOperations.InsertTranscribed(project, talk.Id, [Sentence(talk.Id, 2, 7.5, "Only one.")], 0);
+
+        var span = project.Spine.OfType<SpanElement>().Single(s => s.Source == talk.Id);
+        Assert.Equal((0.0, 7.5), (span.SourceIn, span.SourceOut));
+    }
+
+    [Fact]
+    public void Nothing_said_inserts_nothing_and_says_so()
+    {
+        var project = TwoSegments(out _);
+        var talk = new Source { Id = Ids.NewSource(), Path = "silent.mkv", Duration = 30 };
+        project.Sources.Add(talk);
+        var before = project.Spine.Count;
+
+        var result = EditOperations.InsertTranscribed(project, talk.Id, [Sentence(talk.Id, 3, 3, "")], 0);
+
+        Assert.False(result.Changed);
+        Assert.Equal("no speech found in silent.mkv", result.Description);
+        Assert.Equal(before, project.Spine.Count);
+        Assert.False(EditOperations.InsertTranscribed(project, Ids.NewSource(), [], 0).Changed);
+    }
+
     // ---- detach audio -----------------------------------------------------
 
     private static TrackId AudioTrack(Project project) =>

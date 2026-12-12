@@ -722,6 +722,59 @@ public static class EditOperations
     }
 
     /// <summary>
+    /// Inserts a transcribed source at the cursor as its sentences, rippling.
+    /// The same footage as <see cref="InsertSource"/>, but cut at each sentence
+    /// and carrying its words, so it can be edited by what was said.
+    ///
+    /// Whisper's sentences leave out the pauses between them. Each sentence is
+    /// stretched to where the next begins, and the first and last to the ends
+    /// of the recording, so nothing is lost by transcribing: the pauses become
+    /// gaps between words, which is what remove silences cuts.
+    /// </summary>
+    public static EditResult InsertTranscribed(
+        Project project,
+        SourceId sourceId,
+        IReadOnlyList<SpanElement> sentences,
+        double programmeTime)
+    {
+        var source = project.SourceOf(sourceId);
+        if (source is null) return EditResult.NoChange("no such source");
+
+        var name = Path.GetFileName(source.Path);
+        var ordered = sentences.Where(s => s.Duration > 0).OrderBy(s => s.SourceIn).ToList();
+
+        if (ordered.Count == 0) return EditResult.NoChange($"no speech found in {name}");
+
+        var end = Math.Max(source.Duration, ordered[^1].SourceOut);
+        var spans = new List<SpineElement>(ordered.Count);
+
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var from = i == 0 ? 0 : ordered[i].SourceIn;
+            var to = i == ordered.Count - 1 ? end : Math.Max(from, ordered[i + 1].SourceIn);
+
+            spans.Add(new SpanElement
+            {
+                Id = Ids.NewElement(),
+                Source = sourceId,
+                SourceIn = from,
+                SourceOut = to,
+                Text = ordered[i].Text,
+                Words = [.. ordered[i].Words],
+                TransitionIn = Transition.Cut,
+            });
+        }
+
+        SplitAt(project, programmeTime);
+
+        var index = Math.Clamp(InsertionIndexFor(project, programmeTime), 0, project.Spine.Count);
+        project.Spine.InsertRange(index, spans);
+
+        return EditResult.Ok(
+            $"inserted {name} as {spans.Count} sentence{(spans.Count == 1 ? "" : "s")}, {Timecode.Speak(end)}");
+    }
+
+    /// <summary>
     /// Puts one range of one source on the spine at the cursor, rippling. The
     /// single place a clip is added, so inserting a whole source, a subclip and
     /// a marked range all land identically - three code paths building the same

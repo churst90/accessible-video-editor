@@ -75,6 +75,26 @@ public sealed class WhisperTranscriber
         return Parse(await File.ReadAllTextAsync(outputPath, ct).ConfigureAwait(false), source.Id);
     }
 
+    /// <summary>
+    /// The sentences from an earlier transcription of this source, or null if
+    /// it has none on disk. Transcribing a long take is minutes of work, so
+    /// doing it again to insert the same take twice would be a waste.
+    /// </summary>
+    public static IReadOnlyList<SpanElement>? ReadExisting(Source source)
+    {
+        if (source.TranscriptPath is not { Length: > 0 } path || !File.Exists(path)) return null;
+
+        try
+        {
+            return Parse(File.ReadAllText(path), source.Id);
+        }
+        catch (JsonException)
+        {
+            // Half-written by a run that was stopped: transcribe again.
+            return null;
+        }
+    }
+
     private async Task RunEmbeddedAsync(
         string mediaPath,
         string outputPath,

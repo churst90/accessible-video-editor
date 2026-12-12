@@ -79,6 +79,7 @@ public sealed partial class MainWindow
         Action("file.importMedia", ImportMedia);
         Action("edit.insert", () => AssembleFromBin(overwrite: false));
         Action("edit.overwrite", () => AssembleFromBin(overwrite: true));
+        Action("media.transcribe", () => _ = TranscribeFromBin());
         Action("edit.detachAudio", DetachAudio);
         Action("cleanup.fillers", () => Apply("remove fillers", p => TranscriptCleanup.RemoveFillers(p)));
         Action("cleanup.silences", () => Apply("remove silences", p => TranscriptCleanup.RemoveSilences(p)));
@@ -158,6 +159,7 @@ public sealed partial class MainWindow
         Action("cursor.segmentEnd", () => JumpEdge(forward: true));
         Action("help.context", SpeakContextHelp);
         Action("help.about", ShowAbout);
+        Action("help.dependencies", ShowDependencies);
         Action("help.keymap", ReadKeymap);
         Action("file.exit", () => _window.Close());
 

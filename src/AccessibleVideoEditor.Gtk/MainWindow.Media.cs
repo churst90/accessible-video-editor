@@ -48,6 +48,116 @@ public sealed partial class MainWindow
         Announce(result.Announce(), urgent: true);
     }
 
+    /// <summary>The transcription running now, so the same key can stop it.</summary>
+    private CancellationTokenSource? _transcription;
+
+    /// <summary>
+    /// Transcribes the selected source and inserts it at the cursor as
+    /// sentences. Whisper and its model come with the editor, so this is all
+    /// anyone has to do; the model downloads the first time, with progress
+    /// said in quarters so it is clear something is happening without a
+    /// running commentary. A source transcribed before is read back rather
+    /// than done again.
+    /// </summary>
+    private async Task TranscribeFromBin()
+    {
+        if (_transcription is { } running)
+        {
+            running.Cancel();
+            return;
+        }
+
+        var index = _mediaList.GetSelectedRow()?.GetIndex() ?? -1;
+
+        if (index < 0 || index >= Project.Sources.Count)
+        {
+            Announce("select a source in the media bin first, Control 4", urgent: true);
+            return;
+        }
+
+        var source = Project.Sources[index];
+        var name = System.IO.Path.GetFileName(source.Path);
+
+        if (source.Kind == SourceKind.Image)
+        {
+            Announce($"{name} is a picture, so there is nothing to transcribe", urgent: true);
+            return;
+        }
+
+        var at = _cursor.ProgrammeTime;
+        var sentences = WhisperTranscriber.ReadExisting(source);
+
+        if (sentences is null)
+        {
+            var tools = _settings.Tools;
+            var transcriber = new WhisperTranscriber(
+                tools.WhisperPython,
+                tools.WhisperScript,
+                new WhisperModels(
+                    tools.WhisperModelDirectory.Length > 0 ? tools.WhisperModelDirectory : null,
+                    tools.WhisperModel.Length > 0 ? tools.WhisperModel : null),
+                tools.Ffmpeg);
+
+            using var cancel = new CancellationTokenSource();
+            _transcription = cancel;
+
+            Announce(transcriber.UsesPython || transcriber.Models.IsInstalled
+                ? $"transcribing {name}. T again stops."
+                : $"downloading the speech model first, about 574 megabytes, then transcribing {name}. T again stops.",
+                urgent: true);
+
+            try
+            {
+                sentences = await transcriber.TranscribeAsync(
+                    source,
+                    System.IO.Path.Combine(
+                        AccessibleVideoEditor.Core.Platform.AppPaths.Current.DataDirectory,
+                        "transcripts",
+                        source.Id.ToString()),
+                    cancel.Token,
+                    Quarters(p => $"transcribed {p} percent"),
+                    Quarters(p => $"model {p} percent downloaded")).ConfigureAwait(true);
+            }
+            catch (OperationCanceledException)
+            {
+                Announce($"stopped transcribing {name}", urgent: true);
+                return;
+            }
+            catch (Exception error) when (error is HttpRequestException or IOException or InvalidOperationException)
+            {
+                Announce($"could not transcribe {name}. {error.Message}", urgent: true);
+                return;
+            }
+            finally
+            {
+                _transcription = null;
+            }
+
+            _dirty = true;
+        }
+
+        var result = _session.Apply("transcribe", (project, _) =>
+            EditOperations.InsertTranscribed(project, source.Id, sentences, at));
+
+        Refresh();
+        Announce(result.Announce(), urgent: true);
+    }
+
+    /// <summary>Progress said at a quarter, a half and three quarters, and nothing in between.</summary>
+    private Progress<double> Quarters(Func<int, string> say)
+    {
+        var said = 0;
+
+        return new Progress<double>(fraction =>
+        {
+            var quarter = (int)(fraction * 4);
+            if (quarter <= said || quarter >= 4) return;
+
+            said = quarter;
+            Announce(say(quarter * 25), urgent: false);
+        });
+    }
+
     /// <summary>
     /// Moves a segment's sound onto an audio track, or puts it back. Needed
     /// whenever you want to keep someone's voice while cutting away from their

@@ -49,7 +49,8 @@ public static class Menus
             [("subclip.create", "win.subclip.create"), ("subclip.list", "win.subclip.list")],
             [("multicam.create", "win.multicam.create"), ("multicam.sync", "win.multicam.sync"),
              ("multicam.switch", "win.multicam.switch")],
-            [("edit.insert", "win.edit.insert"), ("edit.overwrite", "win.edit.overwrite")]));
+            [("edit.insert", "win.edit.insert"), ("edit.overwrite", "win.edit.overwrite"),
+             ("media.transcribe", "win.media.transcribe")]));
 
         bar.AppendSubmenu("_Sound", Section(
             [("audio.effects", "win.audio.effects"), ("audio.advise", "win.audio.advise")],
@@ -128,7 +129,7 @@ public static class Menus
 
         bar.AppendSubmenu("_Help", Section(
             [("help.context", "win.help.context"), ("help.keymap", "win.help.keymap")],
-            [("help.about", "win.help.about")]));
+            [("help.dependencies", "win.help.dependencies"), ("help.about", "win.help.about")]));
 
         return bar;
     }
@@ -162,7 +163,8 @@ public static class Menus
 
     /// <summary>The Applications key on a source in the media bin.</summary>
     public static Gio.Menu MediaContextMenu() => Section(
-        [("edit.insert", "win.edit.insert"), ("edit.overwrite", "win.edit.overwrite")],
+        [("edit.insert", "win.edit.insert"), ("edit.overwrite", "win.edit.overwrite"),
+         ("media.transcribe", "win.media.transcribe")],
         [("file.importMedia", "win.file.importMedia")],
         [("review.quality", "win.review.quality")]);
 

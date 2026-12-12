@@ -1313,3 +1313,38 @@ public class WhisperProcessTests : IDisposable
         Assert.Equal("Whisper failed: CUDA out of memory", error.Message);
     }
 }
+
+public class ExistingTranscriptTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), $"ave-words-{Guid.NewGuid():N}");
+
+    public ExistingTranscriptTests() => Directory.CreateDirectory(_directory);
+
+    public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    [Fact]
+    public void A_saved_transcript_is_read_back_instead_of_transcribing_again()
+    {
+        var path = Path.Combine(_directory, "take.words.json");
+        File.WriteAllText(path, """{"segments":[{"start":0,"end":1,"text":"Hi.","words":[]}]}""");
+        var source = new Source { Id = Ids.NewSource(), Path = "take.mkv", TranscriptPath = path };
+
+        var spans = WhisperTranscriber.ReadExisting(source);
+
+        Assert.Equal("Hi.", Assert.Single(spans!).Text);
+        Assert.Equal(source.Id, spans![0].Source);
+    }
+
+    [Fact]
+    public void No_transcript_or_a_half_written_one_means_transcribe()
+    {
+        Assert.Null(WhisperTranscriber.ReadExisting(new Source { Id = Ids.NewSource(), Path = "a.mkv" }));
+        Assert.Null(WhisperTranscriber.ReadExisting(
+            new Source { Id = Ids.NewSource(), Path = "a.mkv", TranscriptPath = Path.Combine(_directory, "gone.json") }));
+
+        var broken = Path.Combine(_directory, "broken.words.json");
+        File.WriteAllText(broken, """{"segments":[{"start":0,""");
+        Assert.Null(WhisperTranscriber.ReadExisting(
+            new Source { Id = Ids.NewSource(), Path = "a.mkv", TranscriptPath = broken }));
+    }
+}

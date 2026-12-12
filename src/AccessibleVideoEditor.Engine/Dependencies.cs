@@ -16,6 +16,12 @@ public sealed record DependencyStatus(
     string Consequence,
     string Install)
 {
+    /// <summary>
+    /// Fetched by the application the first time it is needed, so its absence
+    /// is not worth interrupting anyone about at start-up.
+    /// </summary>
+    public bool FetchesItself { get; init; }
+
     /// <summary>One sentence, written to be heard.</summary>
     public string Describe()
     {
@@ -75,8 +81,11 @@ public static class Dependencies
             false,
             python ? tools.WhisperPython : models.ModelPath,
             "Transcription is unavailable, so there are no words to edit by.",
-            $"run the doctor command with the install-model option, or just transcribe once and the "
-            + $"{models.Model} model downloads to {models.Directory}."));
+            $"transcribe something and the {models.Model} model downloads itself to {models.Directory}, "
+            + "or run videocli doctor --install-model to fetch it now.")
+        {
+            FetchesItself = true,
+        });
 
         var claude = FindOnPath(tools.Claude);
         list.Add(new DependencyStatus(
@@ -90,7 +99,8 @@ public static class Dependencies
     /// <summary>
     /// One sentence per missing item, for the application to speak at start-up.
     /// Empty when everything required is present; a missing optional item is
-    /// still mentioned, marked as optional.
+    /// still mentioned, marked as optional. Something the application fetches
+    /// for itself is left out.
     /// </summary>
     public static string SpokenSummary(IEnumerable<DependencyStatus>? statuses = null, ToolPaths? tools = null)
     {
@@ -98,7 +108,7 @@ public static class Dependencies
 
         return string.Join(
             " ",
-            statuses.Where(s => !s.Found).Select(s =>
+            statuses.Where(s => !s.Found && !s.FetchesItself).Select(s =>
                 $"{s.Name} is missing{(s.Optional ? " but optional" : string.Empty)}. {s.Consequence}"));
     }
 

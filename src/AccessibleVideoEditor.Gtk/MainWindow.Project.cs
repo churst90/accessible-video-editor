@@ -581,12 +581,25 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
+    /// Every change made through the session marks the project unsaved,
+    /// undo and redo included. Done here rather than at each call site:
+    /// fifteen of sixteen once forgot, so inserting, splitting or recording
+    /// was never autosaved, and opening another project discarded it unasked.
+    /// </summary>
+    private EditSession NewSession(Project project)
+    {
+        var session = new EditSession(project);
+        session.Applied += (_, _) => _dirty = true;
+        return session;
+    }
+
+    /// <summary>
     /// Replaces everything the window is showing. The session is rebuilt rather
     /// than mutated so undo cannot reach back into a project you have closed.
     /// </summary>
     private void LoadInto(Project project)
     {
-        _session = new EditSession(project);
+        _session = NewSession(project);
         _cursor.FocusedTrack = project.ProgrammeTrack.Id;
         _cursor.MoveTo(0);
         _cursor.ClearSelection();
